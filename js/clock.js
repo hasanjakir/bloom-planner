@@ -97,7 +97,7 @@ function pomoCard() {
           <span class="pomo-sm"><button class="icon-btn" data-act="pomoReset" title="Reset">${icon('refresh')}</button><button class="icon-btn" data-act="pomoSkip" title="Skip to next">${icon('skip')}</button></span></div>
         <div class="pomo-dots" title="Long break after ${c.every} focus sessions${h ? '. Focus time is added to ' + esc(h.name) : ''}">${Array.from({ length: c.every }, (_, i) => `<i class="${i < pomo.round ? 'on' : ''}"></i>`).join('')}</div>
       </div></div>
-    <div class="seg pomo-seg">${Object.entries({ focus: 'Focus', short: 'Short break', long: 'Long break' }).map(([k, n]) => `<button class="${pomo.mode === k ? 'on' : ''}" data-act="pomoMode" data-v="${k}">${n}</button>`).join('')}</div></div></section>`;
+    <div class="seg pomo-seg">${Object.entries({ focus: 'Focus', short: 'Short break', long: 'Long break' }).map(([k, n]) => `<button class="${pomo.mode === k ? 'on' : ''}" data-act="pomoMode" data-v="${k}">${n}</button>`).join('')}</div></section>`;
 }
 function pomoRedraw() { const c = $('#pomoCard'); if (c) c.outerHTML = pomoCard(); pomoTitle(); }
 let pomoTimer = null;

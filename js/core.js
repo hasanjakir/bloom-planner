@@ -68,7 +68,7 @@ function blankState() {
     expenses: [], budgets: defaultCats(),
     vision: [], notes: [], dashNote: null, resets: {}, areaScores: Object.fromEntries(AREAS.map(a => [a.id, 6])),
     forest: { items: [], claims: {} }, wx: { units: 'fahrenheit' }, gcal: { cals: [] }, spotify: { links: [], cur: 0 },
-    photos: [], photoIdx: 0, countdowns: [], intent: {}, times: [], bucket: [],
+    photos: [], photoIdx: 0, album: [], albumIdx: 0, countdowns: [], intent: {}, times: [], bucket: [],
     accounts: [{ id: 'credit', name: 'Credit card', type: 'card', last4: '' }, { id: 'debit', name: 'Debit card', type: 'card', last4: '' }, { id: 'cash', name: 'Cash', type: 'cash', last4: '' }],
     trophies: {}, resetItems: ['Clear inboxes and desktop', 'Review last week\'s calendar', 'Plan the week ahead', 'Check money and budgets', 'Meal plan and groceries', 'Tidy your space', 'Laundry and fresh sheets', 'Pick 3 priorities'],
   };

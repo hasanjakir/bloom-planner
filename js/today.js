@@ -1,6 +1,8 @@
 'use strict';
 /* Bloom Planner: the Today dashboard and shared editors (habits, tasks, books, quick add). */
 
+/* give a card's section a different width without touching the card itself */
+const spanTo = (html, n) => html.replace(/\bspan-\d+\b/, 'span-' + n);
 function greeting() { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Good night'; }
 
 PAGES.today = () => {
@@ -28,53 +30,59 @@ PAGES.today = () => {
 
     <div class="span-3 side-col three">${photoCard()}${clockCard()}${pomoCard()}</div>
 
+    <!-- 1. my day -->
+    <section class="card timeline span-12" id="timeline">${timelineHtml()}</section>
+
+    <!-- 2. water, mood, sleep -->
     <section class="card water span-4" id="waterCard">
       <div class="card-head"><div><h2>Drink water</h2><div class="card-sub" id="waterSub">${waterCount()} of ${state.settings.waterGoal} glasses</div></div></div>
       <div id="glassBox">${glassSvg(waterCount(), state.settings.waterGoal)}</div>
       <div class="row" style="margin-top:4px"><button class="icon-btn" data-act="water" data-d="-1" title="Remove a glass">${icon('minus')}</button>
       <button class="btn primary" style="flex:1;justify-content:center;background:#5f8fcf" data-act="water" data-d="1">+ Pour a glass</button></div>
     </section>
-
-    <section class="card span-4">
-      <div class="card-head"><div><h2>Must-dos</h2><div class="card-sub">${todayTasks().filter(t => t.done).length} of ${todayTasks().length} done</div></div></div>
-      <div class="tasks">${todayTasks().map(taskRow).join('') || '<div class="empty">Nothing yet. What has to happen today?</div>'}</div>
-      <form class="row" style="margin-top:10px" data-form="addTask"><input class="input" name="t" placeholder="Add a must-do" autocomplete="off"><input class="input" name="time" type="time" style="width:104px" title="Optional time"></form>
-    </section>
-
     <section class="card span-4" style="display:flex;flex-direction:column;gap:14px">
       <div class="card-head" style="margin:0"><div><h2>How do you feel?</h2><div class="card-sub">Saved to your journal</div></div><button class="icon-btn" data-act="nav" data-to="journal" style="margin-left:auto" title="Open journal">${icon('arrow')}</button></div>
       <div class="moods">${MOODS.map((m, i) => `<button class="mood ${moodOf(todayKey()).mood === i ? 'sel' : ''}" data-act="mood" data-m="${i}">${faceSvg(i)}${m}</button>`).join('')}</div>
       <div><div class="small muted" style="margin-bottom:8px">⚡ How's your energy?</div>
       <input type="range" min="0" max="100" value="${moodOf(todayKey()).energy ?? 50}" data-bind="energy" style="--p:${moodOf(todayKey()).energy ?? 50}%"></div>
     </section>
-
-    <section class="card timeline span-12" id="timeline">${timelineHtml()}</section>
-
-    <section class="card shelf-card span-8">
-      <div class="card-head"><div><h2>Library</h2><div class="card-sub">${booksDoneThisYear()} finished this year</div></div>
-        <div class="right"><button class="icon-btn" data-act="newBook" title="Add a book">${icon('plus')}</button><button class="icon-btn" data-act="nav" data-to="library" title="Open library">${icon('arrow')}</button></div></div>
-      ${shelfHtml(true)}
-    </section>
-
     <section class="card sleep span-4" id="sleepCard">
       <div class="card-head" style="margin-bottom:0"><div><h2>Sleep</h2></div><div class="right small" style="color:rgba(239,234,255,.7)" id="sleepNote">${sleepNote()}</div></div>
       <div id="arcBox">${sleepArc(sleepHours())}</div>
       <div class="week">${[6, 5, 4, 3, 2, 1, 0].map(i => { const dd = addDays(new Date(), -i); const v = (state.log[dk(dd)] || {}).sleep || 0; return `<div class="${i === 0 ? 'today' : ''}"><i style="height:${Math.max(4, v * 4)}px" title="${v}h"></i>${DOW[dd.getDay()][0]}</div>`; }).join('')}</div>
     </section>
 
-    ${forestCard()}
+    <!-- 3. must-dos and music -->
+    <section class="card span-6 must-card">
+      <div class="card-head"><div><h2>Must-dos</h2><div class="card-sub">${todayTasks().filter(t => t.done).length} of ${todayTasks().length} done</div></div></div>
+      <div class="tasks">${todayTasks().map(taskRow).join('') || '<div class="empty">Nothing yet. What has to happen today?</div>'}</div>
+      <form class="row" style="margin-top:10px" data-form="addTask"><input class="input" name="t" placeholder="Add a must-do" autocomplete="off"><input class="input" name="time" type="time" style="width:104px" title="Optional time"></form>
+    </section>
     ${spotifyCard()}
 
-    ${breatheCard()}
+    <!-- 4. library -->
+    <section class="card shelf-card span-12">
+      <div class="card-head"><div><h2>Library</h2><div class="card-sub">${booksDoneThisYear()} finished this year</div></div>
+        <div class="right"><button class="icon-btn" data-act="newBook" title="Add a book">${icon('plus')}</button><button class="icon-btn" data-act="nav" data-to="library" title="Open library">${icon('arrow')}</button></div></div>
+      ${shelfHtml(true)}
+    </section>
 
-    ${timesCard()}
-    ${moodMonthCard()}
+    <!-- 5. album, breathing, days to live for -->
+    ${albumCard()}
+    ${spanTo(breatheCard(), 4)}
+    ${spanTo(timesCard(), 4)}
 
-    <section class="card span-4">
+    <!-- 6. mood this month and life balance -->
+    ${spanTo(moodMonthCard(), 6)}
+    <section class="card span-6">
       <div class="card-head"><div><h2>Life balance</h2><div class="card-sub">Today's habits by area</div></div></div>
       ${balanceCard()}
     </section>
 
+    <!-- 7. forest -->
+    ${spanTo(forestCard(), 12)}
+
+    <!-- 8. pinned note -->
     ${pinnedNoteCard()}
   </div>`;
 };

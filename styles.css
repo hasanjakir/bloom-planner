@@ -820,6 +820,11 @@ html[data-theme=dark] .fl { color: #2b2027; }
 }
 .pomo-card.running .pr-mid b { color: var(--ink); }
 
+/* 1.7 order: music sits next to must-dos at half width (its card redraws itself, so the width lives here) */
+@media (min-width: 1101px) { .today-grid > #spotifyCard { grid-column: span 6; } }
+.album-card { display: flex; flex-direction: column; }
+.album-card .photo-frame { aspect-ratio: 4 / 3; }
+
 /* ================= iPad and iPhone ================= */
 .tabbar, .drawer-scrim { display: none; }
 @supports (height: 100dvh) { .app { height: 100dvh; } }

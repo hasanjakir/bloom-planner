@@ -205,40 +205,59 @@ ACT.spAdd = () => modal(`<h2>Your music</h2><div class="stack">${state.spotify.l
   $('#ok', m).onclick = () => { const u = val(m, '#su'); if (!spotifyEmbed(u)) return toast('That is not a Spotify link', '', '🎵'); state.spotify.links.push({ url: u, label: val(m, '#sl') || 'My music' }); state.spotify.cur = state.spotify.links.length - 1; save(); closeModal(); render(); };
 });
 
-/* ================= Family photo frame ================= */
-let photoTimer = null;
-function photoCard() {
-  const ps = state.photos; const i = clamp(state.photoIdx || 0, 0, Math.max(0, ps.length - 1)); const p = ps[i];
-  return `<section class="card photo-card" id="photoCard">
-    <div class="photo-frame" id="photoFrame">${p ? `<img src="${p.src}" alt="" draggable="false" style="object-position:${p.pos || '50% 50%'};transform:scale(${p.zoom || 1});transform-origin:${p.pos || '50% 50%'}">` : `<label class="photo-empty"><input type="file" accept="image/*" multiple hidden data-photo-input><div style="font-size:34px">🖼️</div><div class="serif" style="font-size:22px">Add a family photo</div><div class="small faint">Square frame · drag to position</div></label>`}
+/* ================= Photo frames: the family photo, and a second photo album ================= */
+const ALBUMS = {
+  fam: { list: 'photos', idx: 'photoIdx', id: 'photoCard', frame: 'photoFrame', empty: 'Add a family photo', hint: 'Square frame · drag to position', icon: '🖼️' },
+  alb: { list: 'album', idx: 'albumIdx', id: 'albumCard', frame: 'albumFrame', empty: 'Start a photo album', hint: 'Trips, friends, little moments', icon: '📷' },
+};
+const albList = k => state[ALBUMS[k].list] || (state[ALBUMS[k].list] = []);
+const albIdx = k => clamp(state[ALBUMS[k].idx] || 0, 0, Math.max(0, albList(k).length - 1));
+const photoTimers = {};
+function frameHtml(k) {
+  const A = ALBUMS[k], ps = albList(k), i = albIdx(k), p = ps[i];
+  return `<div class="photo-frame" id="${A.frame}" data-alb="${k}">${p ? `<img src="${p.src}" alt="" draggable="false" style="object-position:${p.pos || '50% 50%'};transform:scale(${p.zoom || 1});transform-origin:${p.pos || '50% 50%'}">` : `<label class="photo-empty"><input type="file" accept="image/*" multiple hidden data-photo-input="${k}"><div style="font-size:34px">${A.icon}</div><div class="serif" style="font-size:22px">${A.empty}</div><div class="small faint">${A.hint}</div></label>`}
       ${p && p.caption ? `<div class="photo-cap">${esc(p.caption)}</div>` : ''}
-      ${p ? `<div class="photo-tools"><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input></label><button class="icon-btn" data-act="photoEdit" title="Caption and zoom">${icon('edit')}</button></div>` : ''}
-      ${ps.length > 1 ? `<button class="icon-btn photo-prev" data-act="photoNav" data-d="-1">${icon('chevL')}</button><button class="icon-btn photo-next" data-act="photoNav" data-d="1">${icon('chevR')}</button><div class="photo-dots">${ps.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
-    </div></section>`;
+      ${p ? `<div class="photo-tools"><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input="${k}"></label><button class="icon-btn" data-act="photoEdit" data-alb="${k}" title="Caption and zoom">${icon('edit')}</button></div>` : ''}
+      ${ps.length > 1 ? `<button class="icon-btn photo-prev" data-act="photoNav" data-alb="${k}" data-d="-1">${icon('chevL')}</button><button class="icon-btn photo-next" data-act="photoNav" data-alb="${k}" data-d="1">${icon('chevR')}</button><div class="photo-dots">${ps.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+    </div>`;
 }
-function mountPhoto() {
-  $$('[data-photo-input]').forEach(inp => inp.onchange = async () => {
-    for (const f of inp.files) { try { state.photos.push({ id: uid(), src: await readImage(f, 1100), pos: '50% 50%', zoom: 1, caption: '' }); } catch { toast('Could not read that photo', f.name, '⚠️'); } }
-    state.photoIdx = state.photos.length - 1; save(); render();
-  });
-  const fr = $('#photoFrame'); const img = fr && fr.querySelector('img'); if (!img) return;
-  let drag = null; const p = state.photos[state.photoIdx || 0];
-  fr.addEventListener('pointerdown', e => { if (e.target.closest('button, label')) return; const [x, y] = (p.pos || '50% 50%').split(' ').map(parseFloat); drag = { sx: e.clientX, sy: e.clientY, x, y }; fr.setPointerCapture(e.pointerId); fr.classList.add('dragging'); });
-  fr.addEventListener('pointermove', e => { if (!drag) return; const r = fr.getBoundingClientRect(); const nx = clamp(drag.x - (e.clientX - drag.sx) / r.width * 100, 0, 100), ny = clamp(drag.y - (e.clientY - drag.sy) / r.height * 100, 0, 100); drag.pos = `${nx.toFixed(1)}% ${ny.toFixed(1)}%`; img.style.objectPosition = drag.pos; img.style.transformOrigin = drag.pos; });
-  const end = () => { if (!drag) return; if (drag.pos) { p.pos = drag.pos; save(); } drag = null; fr.classList.remove('dragging'); };
-  fr.addEventListener('pointerup', end); fr.addEventListener('pointercancel', end);
-  fr.addEventListener('wheel', e => { e.preventDefault(); p.zoom = clamp((p.zoom || 1) - e.deltaY * .001, 1, 3); img.style.transform = `scale(${p.zoom})`; save(); }, { passive: false });
-  clearInterval(photoTimer); if (state.photos.length > 1) photoTimer = setInterval(() => { if (route !== 'today' || $('#overlay') || !$('#photoCard')) return; if ($('#photoFrame').matches(':hover')) return; state.photoIdx = ((state.photoIdx || 0) + 1) % state.photos.length; const c = $('#photoCard'); c.outerHTML = photoCard(); mountPhoto(); }, 15000);
+function photoCard() { return `<section class="card photo-card" id="photoCard">${frameHtml('fam')}</section>`; }
+function albumCard() {
+  const ps = albList('alb');
+  return `<section class="card album-card span-4" id="albumCard"><div class="card-head"><div><h2>Photo album</h2><div class="card-sub">${ps.length ? `${albIdx('alb') + 1} of ${ps.length}` : 'Your favourite moments'}</div></div>
+    <div class="right"><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input="alb"></label></div></div>${frameHtml('alb')}</section>`;
 }
-ACT.photoNav = el => { const n = state.photos.length; state.photoIdx = ((state.photoIdx || 0) + Number(el.dataset.d) + n) % n; save(); const c = $('#photoCard'); c.outerHTML = photoCard(); mountPhoto(); };
-ACT.photoEdit = () => { const p = state.photos[state.photoIdx || 0]; if (!p) return;
-  modal(`<h2>Photo</h2><div class="stack"><img src="${p.src}" style="width:100%;max-height:260px;object-fit:contain;border-radius:14px;background:#f6eef0"><label class="field">Caption<input class="input" id="pc" value="${esc(p.caption || '')}" placeholder="e.g. Eid with the family, 2026"></label>
-    <label class="field">Zoom<input type="range" id="pz" min="1" max="3" step=".05" value="${p.zoom || 1}" style="--p:${((p.zoom || 1) - 1) / 2 * 100}%"></label><div class="small faint">Tip: drag the photo in its frame to choose which part shows. Photos change every 15 seconds.</div></div>
+function redrawAlbum(k) { const c = $('#' + ALBUMS[k].id); if (!c) return; c.outerHTML = k === 'fam' ? photoCard() : albumCard(); mountPhoto(k); }
+function mountPhoto(only) {
+  for (const k of only ? [only] : Object.keys(ALBUMS)) {
+    const A = ALBUMS[k];
+    $$(`[data-photo-input="${k}"]`).forEach(inp => inp.onchange = async () => {
+      for (const f of inp.files) { try { albList(k).push({ id: uid(), src: await readImage(f, 1100), pos: '50% 50%', zoom: 1, caption: '' }); } catch { toast('Could not read that photo', f.name, '⚠️'); } }
+      state[A.idx] = albList(k).length - 1; save(); render();
+    });
+    const fr = $('#' + A.frame); const img = fr && fr.querySelector('img');
+    clearInterval(photoTimers[k]);
+    if (albList(k).length > 1) photoTimers[k] = setInterval(() => { if (route !== 'today' || $('#overlay') || !$('#' + A.id)) return; if ($('#' + A.frame)?.matches(':hover')) return; state[A.idx] = (albIdx(k) + 1) % albList(k).length; redrawAlbum(k); }, k === 'fam' ? 15000 : 9000);
+    if (!img) continue;
+    let drag = null; const p = albList(k)[albIdx(k)];
+    fr.addEventListener('pointerdown', e => { if (e.target.closest('button, label')) return; const [x, y] = (p.pos || '50% 50%').split(' ').map(parseFloat); drag = { sx: e.clientX, sy: e.clientY, x, y }; fr.setPointerCapture(e.pointerId); fr.classList.add('dragging'); });
+    fr.addEventListener('pointermove', e => { if (!drag) return; const r = fr.getBoundingClientRect(); const nx = clamp(drag.x - (e.clientX - drag.sx) / r.width * 100, 0, 100), ny = clamp(drag.y - (e.clientY - drag.sy) / r.height * 100, 0, 100); drag.pos = `${nx.toFixed(1)}% ${ny.toFixed(1)}%`; img.style.objectPosition = drag.pos; img.style.transformOrigin = drag.pos; });
+    const end = () => { if (!drag) return; if (drag.pos) { p.pos = drag.pos; save(); } drag = null; fr.classList.remove('dragging'); };
+    fr.addEventListener('pointerup', end); fr.addEventListener('pointercancel', end);
+    fr.addEventListener('wheel', e => { e.preventDefault(); p.zoom = clamp((p.zoom || 1) - e.deltaY * .001, 1, 3); img.style.transform = `scale(${p.zoom})`; save(); }, { passive: false });
+  }
+}
+ACT.photoNav = el => { const k = el.dataset.alb || 'fam'; const n = albList(k).length; state[ALBUMS[k].idx] = (albIdx(k) + Number(el.dataset.d) + n) % n; save(); redrawAlbum(k); };
+ACT.photoEdit = el => {
+  const k = el.dataset.alb || 'fam'; const p = albList(k)[albIdx(k)]; if (!p) return;
+  modal(`<h2>Photo</h2><div class="stack"><img src="${p.src}" style="width:100%;max-height:260px;object-fit:contain;border-radius:14px;background:#f6eef0"><label class="field">Caption<input class="input" id="pc" value="${esc(p.caption || '')}" placeholder="${k === 'fam' ? 'e.g. Eid with the family, 2026' : 'e.g. Beach trip, summer 2026'}"></label>
+    <label class="field">Zoom<input type="range" id="pz" min="1" max="3" step=".05" value="${p.zoom || 1}" style="--p:${((p.zoom || 1) - 1) / 2 * 100}%"></label><div class="small faint">Tip: drag the photo in its frame to choose which part shows. Photos change every ${k === 'fam' ? 15 : 9} seconds.</div></div>
     <div class="foot"><button class="btn danger" id="rm" style="margin-right:auto">Remove photo</button><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Save</button></div>`, m => {
     $('#pz', m).oninput = e => e.target.style.setProperty('--p', (e.target.value - 1) / 2 * 100 + '%');
     $('#ok', m).onclick = () => { p.caption = val(m, '#pc'); p.zoom = Number($('#pz', m).value); save(); closeModal(); render(); };
-    $('#rm', m).onclick = () => confirmBox('Remove this photo?', () => { state.photos = state.photos.filter(x => x !== p); state.photoIdx = 0; save(); render(); });
-  }); };
+    $('#rm', m).onclick = () => confirmBox('Remove this photo?', () => { state[ALBUMS[k].list] = albList(k).filter(x => x !== p); state[ALBUMS[k].idx] = 0; save(); render(); });
+  });
+};
 
 /* ================= Book search with real covers ================= */
 async function searchBooks(q) {
