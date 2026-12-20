@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline'; connect-src 'self' https://openlibrary.org https://covers.openlibrary.org https://www.googleapis.com https://books.google.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://*.supabase.co; frame-src https://open.spotify.com">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bloom">
+<meta name="theme-color" content="#f6dbe4">
+<title>Bloom Planner</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="main" id="main"></main>
+</div>
+<div class="drawer-scrim"></div>
+<div class="toasts" id="toasts"></div>
+<div id="tip" class="hidden"></div>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/today.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/forest.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/more.js"></script>
+<script src="js/spotify.js"></script>
+<script src="js/sample.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/main.js"></script>
+<script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
