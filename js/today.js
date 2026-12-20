@@ -19,14 +19,14 @@ PAGES.today = () => {
       ${placing ? `<div class="place-banner">${isFlyer(placing.item) ? 'Click in the sky' : 'Click on the meadow'} to place your ${esc(itemTypeName(placing.item).toLowerCase())} <button class="chip" data-act="cancelPlace">Cancel</button></div>` : ''}
     </section>
 
-    <section class="card span-9" id="habitsCard">
+    <div class="span-9 main-col"><section class="card" id="habitsCard">
       <div class="card-head"><div><h2>Habits</h2><div class="card-sub">${done} of ${hs.length} done${isToday ? '' : ' on ' + DOW_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]} · ${Math.round(dayScore(viewDay) * 100)}%${qualifies(viewDay) ? ' 🌱' : ''}</div></div>
         <div class="day-dots">${[6, 5, 4, 3, 2, 1, 0].map(i => { const k = dk(addDays(new Date(), -i)); const s = dayScore(k); const dd = addDays(new Date(), -i); return `<button data-act="viewDay" data-day="${k}" class="${k === viewDay ? 'sel' : ''} ${qualifies(k) ? 'full' : s > 0 ? 'part' : ''}" title="${DOW[dd.getDay()]} ${dd.getDate()}: ${Math.round(s * 100)}%"><i></i></button>`; }).join('')}</div>
         <button class="icon-btn" data-act="nav" data-to="tracker" title="Monthly tracker">${icon('grid')}</button><button class="icon-btn" data-act="newHabit" title="Add a habit">${icon('plus')}</button></div>
       <div class="habits" id="habitGrid">${hs.map(habitTile).join('')}<button class="habit add" data-act="newHabit">+ New habit</button></div>
-    </section>
+    </section>${weatherCard(true)}</div>
 
-    <div class="span-3 side-col">${photoCard()}${weatherCard()}</div>
+    <div class="span-3 side-col three">${photoCard()}${clockCard()}${pomoCard()}</div>
 
     <section class="card water span-4" id="waterCard">
       <div class="card-head"><div><h2>Drink water</h2><div class="card-sub" id="waterSub">${waterCount()} of ${state.settings.waterGoal} glasses</div></div></div>
@@ -79,6 +79,7 @@ PAGES.today = () => {
   </div>`;
 };
 PAGES.today_mount = () => {
+  clockTick();
   mountSleepDrag(); mountPhoto(); loadWeather(); startFlight();
   const hero = $('.hero'); if (hero) hero.addEventListener('click', e => { if (heroClick(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
 };

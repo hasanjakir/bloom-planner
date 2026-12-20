@@ -37,20 +37,33 @@ function here() {
 }
 function sunNow(date = new Date()) { const h = here(); const p = bodyPos(date, h.lat, h.lon, sunCoords); return { ...p, altDeg: p.alt / RAD }; }
 function moonNow(date = new Date()) { const h = here(); const p = bodyPos(date, h.lat, h.lon, moonCoords); return { ...p, altDeg: p.alt / RAD, ...moonPhase(date) }; }
-/* sunrise and sunset for a day (local computer time), found by stepping through the day */
+/* time zone of the weather city (IANA name from Open-Meteo); empty means this computer's own */
+function placeTz() { const w = state.wx || {}; return w.tz || (w.data && w.data.timezone && w.data.timezone !== 'GMT' ? w.data.timezone : '') || ''; }
+function validTz(tz) { try { if (tz) new Intl.DateTimeFormat('en', { timeZone: tz }); return tz; } catch { return ''; } }
+/* minutes the zone is ahead of UTC at a moment */
+function tzOffset(tz, date = new Date()) {
+  if (!validTz(tz)) return -date.getTimezoneOffset();
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(date).map(x => [x.type, x.value]));
+  return Math.round((Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - date.getTime()) / 6e4);
+}
+/* wall-clock parts of a moment in the place's zone */
+function placeParts(date = new Date(), tz = placeTz()) { const d = new Date(date.getTime() + tzOffset(tz, date) * 6e4); return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds(), dow: d.getUTCDay(), ms: date.getMilliseconds() }; }
+/* sunrise and sunset for the place's current day, in its own time zone */
 function sunTimes(day = new Date()) {
-  const h = here(); const d0 = new Date(day); d0.setHours(0, 0, 0, 0);
-  const alt = m => bodyPos(new Date(d0.getTime() + m * 6e4), h.lat, h.lon, sunCoords).alt / RAD + 0.833;
+  const h = here(); const tz = placeTz(); const p = placeParts(day, tz);
+  const mid = Date.UTC(p.y, p.mo, p.d) - tzOffset(tz, day) * 6e4; // that day's midnight at the place
+  const alt = m => bodyPos(new Date(mid + m * 6e4), h.lat, h.lon, sunCoords).alt / RAD + 0.833;
   let rise = null, set = null, prev = alt(0);
   for (let m = 5; m <= 1440; m += 5) {
     const cur = alt(m);
-    if (prev < 0 && cur >= 0 && !rise) rise = new Date(d0.getTime() + (m - 5 + 5 * (-prev / (cur - prev))) * 6e4);
-    if (prev >= 0 && cur < 0 && !set) set = new Date(d0.getTime() + (m - 5 + 5 * (prev / (prev - cur))) * 6e4);
+    if (prev < 0 && cur >= 0 && !rise) rise = new Date(mid + (m - 5 + 5 * (-prev / (cur - prev))) * 6e4);
+    if (prev >= 0 && cur < 0 && !set) set = new Date(mid + (m - 5 + 5 * (prev / (prev - cur))) * 6e4);
     prev = cur;
   }
   return { rise, set, polar: !rise && !set ? (prev >= 0 ? 'day' : 'night') : '' };
 }
-const clock = d => d ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s/g, ' ') : '–';
+/* a time shown in the weather city's zone */
+const clock = d => { if (!d) return '–'; const tz = validTz(placeTz()); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...(tz ? { timeZone: tz } : {}) }).toLowerCase().replace(/\s/g, ' '); };
 /* sky x/y for an azimuth (radians from south, west positive) and altitude */
 function skyXY(az, altDeg) { const flipS = here().lat < 0 ? -1 : 1; const a = clamp(az * flipS / RAD, -115, 115); return { x: 600 + a / 115 * 540, y: 182 - clamp(altDeg, -10, 70) / 70 * 154 }; }
 

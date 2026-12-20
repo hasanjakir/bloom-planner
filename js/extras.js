@@ -39,7 +39,7 @@ async function setCity(city) {
   try {
     const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=' + encodeURIComponent(city.split(',')[0]));
     const g = (await r.json()).results?.[0]; if (!g) return toast('City not found', 'Try just the city name.', '🌍');
-    state.wx = { ...state.wx, city, lat: g.latitude, lon: g.longitude, place: [g.name, g.admin1, g.country_code].filter(Boolean).join(', '), data: null, at: 0 };
+    state.wx = { ...state.wx, city, lat: g.latitude, lon: g.longitude, place: [g.name, g.admin1, g.country_code].filter(Boolean).join(', '), tz: g.timezone || '', data: null, at: 0 };
     save(); await loadWeather(true);
   } catch { toast('Weather needs the internet', 'Check your connection and try again.', '📡'); }
 }
@@ -48,34 +48,37 @@ async function loadWeather(force) {
   if (!force && w.data && w.data.hourly && Date.now() - w.at < 30 * 60e3) return;
   try {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=4&temperature_unit=${w.units || 'fahrenheit'}&wind_speed_unit=${w.units === 'celsius' ? 'kmh' : 'mph'}`;
-    const r = await fetch(u); if (!r.ok) throw 0; w.data = await r.json(); w.at = Date.now(); w.err = false; save();
+    const r = await fetch(u); if (!r.ok) throw 0; w.data = await r.json(); w.at = Date.now(); w.err = false; if (w.data.timezone && w.data.timezone !== 'GMT') w.tz = w.data.timezone; save();
   } catch { w.err = true; }
-  if (route === 'today' && !$('#overlay')) { const c = $('#wxCard'); if (c) c.outerHTML = weatherCard(); const ch = $('#wxChip'); if (ch) ch.outerHTML = weatherChip(); }
+  if (route === 'today' && !$('#overlay')) { const c = $('#wxCard'); if (c) c.outerHTML = weatherCard(c.classList.contains('wide')); const ck = $('#clockCard'); if (ck) ck.outerHTML = clockCard(); const ch = $('#wxChip'); if (ch) ch.outerHTML = weatherChip(); }
 }
 function nowIcon(code) { let [desc, ic] = wmo(code); if (code <= 2 && typeof sunNow === 'function' && sunNow().altDeg < -0.833) ic = code === 0 ? '🌙' : '☁️'; return [desc, ic]; }
 function weatherChip() { const d = state.wx.data; if (!d) return '<span id="wxChip"></span>'; const [desc, ic] = nowIcon(d.current.weather_code); return `<span class="chip" id="wxChip" title="${esc(desc)} in ${esc(state.wx.place)}">${ic} ${Math.round(d.current.temperature_2m)}°</span>`; }
-function weatherCard() {
-  const w = state.wx; const d = w.data; const u = w.units === 'celsius' ? '°C' : '°F';
-  if (w.lat == null) return `<section class="card" id="wxCard"><div class="card-head"><div><h2>Weather</h2><div class="card-sub">Free forecast from Open-Meteo, no account needed</div></div></div>
+function weatherCard(wide) {
+  const w = state.wx; const W = wide ? ' wide' : ''; const d = w.data; const u = w.units === 'celsius' ? '°C' : '°F';
+  if (w.lat == null) return `<section class="card${W}" id="wxCard"><div class="card-head"><div><h2>Weather</h2><div class="card-sub">Free forecast from Open-Meteo, no account needed</div></div></div>
     <form class="row" data-form="city"><input class="input" name="c" placeholder="Your city, e.g. New York"><button class="btn primary">Set</button></form></section>`;
-  if (!d) return `<section class="card" id="wxCard"><div class="card-head"><div><h2>Weather</h2><div class="card-sub">${esc(w.place)}</div></div></div><div class="empty">${w.err ? 'Could not reach the weather service. It retries every 30 minutes.' : 'Loading…'}</div></section>`;
+  if (!d) return `<section class="card${W}" id="wxCard"><div class="card-head"><div><h2>Weather</h2><div class="card-sub">${esc(w.place)}</div></div></div><div class="empty">${w.err ? 'Could not reach the weather service. It retries every 30 minutes.' : 'Loading…'}</div></section>`;
   const c = d.current; const [desc, ic] = nowIcon(c.weather_code);
   const days = d.daily.time.slice(1, 4).map((t, i) => { const j = i + 1; const dd = parseDk(t); return `<div style="text-align:center;flex:1"><div class="small faint">${DOW[dd.getDay()]}</div><div style="font-size:22px">${wmo(d.daily.weather_code[j])[1]}</div><div class="small">${Math.round(d.daily.temperature_2m_max[j])}° <span class="faint">${Math.round(d.daily.temperature_2m_min[j])}°</span></div></div>`; }).join('');
-  return `<section class="card wx" id="wxCard"><div class="card-head"><div><h2>Weather</h2><div class="card-sub">${esc(w.place)}</div></div><div class="right"><button class="icon-btn" data-act="nav" data-to="settings" title="Change city">${icon('edit')}</button></div></div>
-    <div class="wx-top"><div style="font-size:38px;line-height:1">${ic}</div><div><div class="serif" style="font-size:46px;line-height:1">${Math.round(c.temperature_2m)}<span style="font-size:22px" class="faint">${u}</span></div><div class="small">${desc}</div></div>
-    <span class="wx-div"></span><div class="small muted wx-more">feels ${Math.round(c.apparent_temperature)}°<br>H ${Math.round(d.daily.temperature_2m_max[0])}° · L ${Math.round(d.daily.temperature_2m_min[0])}°<br>💧 ${d.daily.precipitation_probability_max[0] ?? 0}%</div></div>
+  const head = `<div class="card-head"><div><h2>Weather</h2><div class="card-sub">${esc(w.place)}</div></div><div class="right"><button class="icon-btn" data-act="nav" data-to="settings" title="Change city">${icon('edit')}</button></div></div>`;
+  const now = `<div class="wx-top"><div style="font-size:38px;line-height:1">${ic}</div><div><div class="serif" style="font-size:46px;line-height:1">${Math.round(c.temperature_2m)}<span style="font-size:22px" class="faint">${u}</span></div><div class="small">${desc}</div></div>
+    <span class="wx-div"></span><div class="small muted wx-more">feels ${Math.round(c.apparent_temperature)}°<br>H ${Math.round(d.daily.temperature_2m_max[0])}° · L ${Math.round(d.daily.temperature_2m_min[0])}°<br>💧 ${d.daily.precipitation_probability_max[0] ?? 0}%</div></div>`;
+  if (wide) return `<section class="card wx wide" id="wxCard">${head}
+    <div class="wx-wide"><div class="wx-a">${now}${sunRow()}</div><div class="wx-b">${hourlyBars(d, 12)}</div><div class="wx-c">${days}</div></div></section>`;
+  return `<section class="card wx" id="wxCard">${head}${now}
     ${hourlyBars(d)}
     ${sunRow()}
     <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">${days}</div></section>`;
 }
 /* next hours: a solid bar for the temperature, a faded wider bar behind it for "feels like"; both on one scale */
-function hourlyBars(d) {
+function hourlyBars(d, N = 8) {
   const h = d.hourly; if (!h || !h.time) return '';
   const nowKey = (d.current.time || '').slice(0, 13); let i0 = h.time.findIndex(t => t.slice(0, 13) === nowKey); if (i0 < 0) i0 = 0;
-  const N = 8; const idx = Array.from({ length: N }, (_, k) => i0 + k).filter(i => i < h.time.length); if (idx.length < 2) return '';
+  const idx = Array.from({ length: N }, (_, k) => i0 + k).filter(i => i < h.time.length); if (idx.length < 2) return '';
   const T = idx.map(i => h.temperature_2m[i]), F = idx.map(i => h.apparent_temperature[i]);
   const lo = Math.min(...T, ...F), hi = Math.max(...T, ...F); const pad = Math.max(2, (hi - lo) * .25); const base = Math.floor(lo - pad), top = hi;
-  const W = 240, H = 88, TOP = 16, BOT = 18, cw = W / idx.length;
+  const W = N > 8 ? 380 : 240, H = N > 8 ? 128 : 88, TOP = 16, BOT = 18, cw = W / idx.length;
   const y = v => TOP + (1 - (v - base) / Math.max(1, top - base)) * (H - TOP - BOT);
   const hour = t => { const hh = Number(t.slice(11, 13)); return hh === 0 ? '12a' : hh < 12 ? hh + 'a' : hh === 12 ? '12p' : (hh - 12) + 'p'; };
   const cols = idx.map((i, k) => {
