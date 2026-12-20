@@ -214,37 +214,101 @@ ACT.addQuote = () => modal(`<h2>Add words</h2><div class="stack"><textarea class
 });
 
 /* ================= Notes ================= */
-const NOTE_TAGS = ['Health & Body', 'Work & Study', 'Social & Relationships', 'Growth', 'Ideas'];
-const TAG_COL = { 'Health & Body': '#e07a8f', 'Work & Study': '#6f93c4', 'Social & Relationships': '#f0a06b', Growth: '#7fb07a', Ideas: '#9b7fd0' };
+/* tags are yours to rename, recolour, give an icon, add or remove; notes keep the tag's id */
+const TAG_ICONS = ['💡', '💪', '💼', '💬', '🌱', '📚', '🎓', '🧠', '❤️', '🏠', '💰', '✈️', '🍳', '🎨', '🎵', '🎬', '🛒', '🧘', '🏃', '🩺', '👨‍👩‍👧', '🤝', '📝', '📌', '⭐', '✨', '🔥', '🌙', '☀️', '🌸', '🐾', '🎁', '🧩', '🛠️', '📷', '🙏'];
+const TAG_COLORS = ['#e07a8f', '#6f93c4', '#f0a06b', '#7fb07a', '#9b7fd0', '#d9a43c', '#4f9a94', '#c4577a', '#8a8f9c'];
+function defaultNoteTags() {
+  return [['health', 'Health & Body', '💪', '#e07a8f'], ['work', 'Work & Study', '💼', '#6f93c4'], ['social', 'Social & Relationships', '💬', '#f0a06b'], ['growth', 'Growth', '🌱', '#7fb07a'], ['ideas', 'Ideas', '💡', '#9b7fd0']]
+    .map(([id, name, icon, color]) => ({ id, name, icon, color }));
+}
+function noteTags() {
+  if (!Array.isArray(state.noteTags) || !state.noteTags.length) {
+    state.noteTags = defaultNoteTags();
+    // notes used to keep the tag's name; move them to ids
+    const byName = Object.fromEntries(state.noteTags.map(t => [t.name, t.id]));
+    for (const n of state.notes) if (n.tag && !state.noteTags.some(t => t.id === n.tag)) { if (!byName[n.tag]) { const id = uid(); state.noteTags.push({ id, name: n.tag, icon: '🏷️', color: '#8a8f9c' }); byName[n.tag] = id; } n.tag = byName[n.tag]; }
+  }
+  return state.noteTags;
+}
+const tagOf = id => noteTags().find(t => t.id === id) || { id: '', name: 'No tag', icon: '·', color: '#c9c2c5' };
+const tagChip = (t, extra = '') => `<span class="tag-ic">${t.icon}</span>${esc(t.name)}`;
 let noteFilter = 'All', noteSearch = '';
 PAGES.notes = () => {
-  const q = noteSearch.toLowerCase();
+  const q = noteSearch.toLowerCase(); const tags = noteTags();
+  if (noteFilter !== 'All' && noteFilter !== 'Pinned' && !tags.some(t => t.id === noteFilter)) noteFilter = 'All';
   const list = state.notes.filter(n => (noteFilter === 'All' || (noteFilter === 'Pinned' ? n.pinned : n.tag === noteFilter)) && (!q || (n.title + ' ' + n.body).toLowerCase().includes(q)))
     .sort((a, b) => (b.pinned - a.pinned) || b.updated - a.updated);
-  return head('Notes', 'Things worth keeping', `${state.notes.length} ${state.notes.length === 1 ? 'note' : 'notes'}. Markdown works, and you can pin one to your dashboard.`, '<button class="btn primary" data-act="newNote">+ Note</button>')
+  const count = id => state.notes.filter(n => n.tag === id).length;
+  return head('Notes', 'Things worth keeping', `${state.notes.length} ${state.notes.length === 1 ? 'note' : 'notes'}. Markdown works, and you can pin one to your dashboard.`, '<button class="btn" data-act="noteTags">🏷️ Edit tags</button><button class="btn primary" data-act="newNote">+ Note</button>')
     + `<div class="row wrap" style="margin-bottom:18px"><div style="position:relative;width:240px"><input class="input" id="noteSearch" placeholder="Search notes" value="${esc(noteSearch)}" style="padding-left:34px"><span style="position:absolute;left:11px;top:10px;width:15px;color:var(--ink3)">${icon('search')}</span></div>
-    ${['All', 'Pinned', ...NOTE_TAGS].map(t => `<button class="chip ${noteFilter === t ? 'on' : ''}" data-act="noteFilter" data-t="${t}">${TAG_COL[t] ? `<i class="dot" style="background:${TAG_COL[t]}"></i>` : ''}${t}</button>`).join('')}</div>
-    <div class="notes-grid">${list.map(n => `<div class="card note" data-act="editNote" data-id="${n.id}"><div class="meta"><i class="dot" style="background:${TAG_COL[n.tag] || '#ccc'}"></i>${esc(n.tag)} · ${ago(n.updated)}${state.dashNote === n.id ? ' · on Today' : ''}</div>
-      <button class="pin ${n.pinned ? 'on' : ''}" data-act="pinNote" data-id="${n.id}" title="Pin">${icon('pin', 'style="width:16px;height:16px"')}</button><h3>${esc(n.title || 'Untitled')}</h3><div class="md">${md(n.body)}</div></div>`).join('') || '<div class="empty">No notes here yet.</div>'}</div>`;
+    <button class="chip ${noteFilter === 'All' ? 'on' : ''}" data-act="noteFilter" data-t="All">All</button><button class="chip ${noteFilter === 'Pinned' ? 'on' : ''}" data-act="noteFilter" data-t="Pinned">📌 Pinned</button>
+    ${tags.map(t => `<button class="chip tag-chip ${noteFilter === t.id ? 'on' : ''}" data-act="noteFilter" data-t="${t.id}" style="--tc:${t.color}">${tagChip(t)}<span class="faint">${count(t.id) || ''}</span></button>`).join('')}
+    <button class="chip add-chip" data-act="noteTagNew" title="New tag">+ Tag</button></div>
+    <div class="notes-grid">${list.map(n => { const t = tagOf(n.tag); return `<div class="card note" data-act="editNote" data-id="${n.id}" style="--tc:${t.color}"><div class="meta"><span class="tag-pill">${t.icon} ${esc(t.name)}</span> · ${ago(n.updated)}${state.dashNote === n.id ? ' · on Today' : ''}</div>
+      <button class="pin ${n.pinned ? 'on' : ''}" data-act="pinNote" data-id="${n.id}" title="Pin">${icon('pin', 'style="width:16px;height:16px"')}</button><h3>${esc(n.title || 'Untitled')}</h3><div class="md">${md(n.body)}</div></div>`; }).join('') || '<div class="empty">No notes here yet.</div>'}</div>`;
 };
 PAGES.notes_mount = () => { const s = $('#noteSearch'); if (s) s.oninput = () => { noteSearch = s.value; const pos = s.selectionStart; render(); const n = $('#noteSearch'); n.focus(); n.setSelectionRange(pos, pos); }; };
 ACT.noteFilter = el => { noteFilter = el.dataset.t; render(); };
 ACT.pinNote = el => { const n = state.notes.find(x => x.id === el.dataset.id); n.pinned = !n.pinned; save(); render(); };
 ACT.newNote = () => noteModal(null);
 ACT.editNote = el => noteModal(state.notes.find(x => x.id === el.dataset.id));
-function noteModal(n) {
-  const isNew = !n; n = n || { id: uid(), title: '', body: '', tag: noteFilter !== 'All' && noteFilter !== 'Pinned' ? noteFilter : 'Ideas', pinned: false, updated: Date.now() };
-  modal(`<div class="stack"><input class="input serif" id="nt" placeholder="Title" value="${esc(n.title)}" style="font-size:24px;border:0;background:transparent;padding:0">
-    <div class="row wrap">${NOTE_TAGS.map(t => `<button class="chip ${t === n.tag ? 'on' : ''}" data-tag="${t}"><i class="dot" style="background:${TAG_COL[t]}"></i>${t}</button>`).join('')}</div>
-    <textarea class="textarea" id="nb" style="min-height:240px" placeholder="- bullet\n1. numbered\n**bold**  ->  arrows">${esc(n.body)}</textarea>
-    <label class="row small"><input type="checkbox" id="nd" ${state.dashNote === n.id ? 'checked' : ''}> Show this note on Today</label></div>
+function noteModal(n, keep) {
+  const tags = noteTags(); const isNew = !n;
+  n = n || { id: uid(), title: '', body: '', tag: tags.some(t => t.id === noteFilter) ? noteFilter : (tags.find(t => t.id === 'ideas') || tags[0] || {}).id || '', pinned: false, updated: Date.now() };
+  const draft = keep || { title: n.title, body: n.body, tag: n.tag, dash: state.dashNote === n.id };
+  modal(`<div class="stack"><input class="input serif" id="nt" placeholder="Title" value="${esc(draft.title)}" style="font-size:24px;border:0;background:transparent;padding:0">
+    <div class="row wrap">${tags.map(t => `<button class="chip tag-chip ${t.id === draft.tag ? 'on' : ''}" data-tag="${t.id}" style="--tc:${t.color}">${tagChip(t)}</button>`).join('')}<button class="chip add-chip" id="newTag" title="New tag">+ Tag</button></div>
+    <textarea class="textarea" id="nb" style="min-height:240px" placeholder="- bullet\n1. numbered\n**bold**  ->  arrows">${esc(draft.body)}</textarea>
+    <label class="row small"><input type="checkbox" id="nd" ${draft.dash ? 'checked' : ''}> Show this note on Today</label></div>
     <div class="foot">${isNew ? '' : '<button class="btn danger" id="del" style="margin-right:auto">Delete</button>'}<button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Save</button></div>`, m => {
-    let tag = n.tag; $$('[data-tag]', m).forEach(b => b.onclick = () => { tag = b.dataset.tag; $$('[data-tag]', m).forEach(x => x.classList.toggle('on', x === b)); });
-    $('#ok', m).onclick = () => { const t = val(m, '#nt'), b = $('#nb', m).value; if (!t && !b.trim()) return closeModal(); Object.assign(n, { title: t, body: b, tag, updated: Date.now() }); if (isNew) state.notes.unshift(n); if ($('#nd', m).checked) state.dashNote = n.id; else if (state.dashNote === n.id) state.dashNote = null; save(); closeModal(); render(); };
+    let tag = draft.tag; $$('[data-tag]', m).forEach(b => b.onclick = () => { tag = b.dataset.tag; $$('[data-tag]', m).forEach(x => x.classList.toggle('on', x === b)); });
+    const snap = () => ({ title: val(m, '#nt'), body: $('#nb', m).value, tag, dash: $('#nd', m).checked });
+    $('#newTag', m).onclick = () => { const d = snap(); tagModal(null, t => { d.tag = t.id; noteModal(isNew ? null : n, d); }, () => noteModal(isNew ? null : n, d)); };
+    $('#ok', m).onclick = () => { const t = val(m, '#nt'), b = $('#nb', m).value; if (!t && !b.trim()) return closeModal(); Object.assign(n, { title: t, body: b, tag, updated: Date.now() }); if (isNew && !state.notes.includes(n)) state.notes.unshift(n); if ($('#nd', m).checked) state.dashNote = n.id; else if (state.dashNote === n.id) state.dashNote = null; save(); closeModal(); render(); };
     if ($('#del', m)) $('#del', m).onclick = () => confirmBox('Delete this note?', () => { state.notes = state.notes.filter(x => x !== n); if (state.dashNote === n.id) state.dashNote = null; save(); render(); });
   });
 }
-
+/* one tag: name, icon and colour */
+function tagModal(t, onSave, onCancel) {
+  const isNew = !t; const d = t ? { ...t } : { id: uid(), name: '', icon: '📌', color: TAG_COLORS[noteTags().length % TAG_COLORS.length] };
+  modal(`<h2>${isNew ? 'New tag' : 'Edit tag'}</h2><div class="stack">
+    <div class="row"><span class="tag-preview" id="tp" style="--tc:${d.color}">${d.icon}</span><input class="input" id="tn" placeholder="Tag name, e.g. Recipes" value="${esc(d.name)}" maxlength="32"></div>
+    <div class="field">Icon<div class="icon-grid" id="ti">${TAG_ICONS.map(i => `<button type="button" class="${i === d.icon ? 'sel' : ''}" data-i="${i}">${i}</button>`).join('')}</div>
+      <div class="row small" style="margin-top:6px"><span class="faint">Or type any emoji:</span><input class="input" id="tiOwn" maxlength="4" style="width:70px;text-align:center" placeholder="🙂"></div></div>
+    <div class="field">Colour<div class="row wrap" id="tc">${TAG_COLORS.map(c => `<button type="button" class="swatch ${c === d.color ? 'sel' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div></div></div>
+    <div class="foot">${isNew ? '' : '<button class="btn danger" id="rm" style="margin-right:auto">Delete tag</button>'}<button class="btn" id="cancel">Cancel</button><button class="btn primary" id="ok">${isNew ? 'Add tag' : 'Save'}</button></div>`, m => {
+    const prev = () => { const p = $('#tp', m); p.textContent = d.icon; p.style.setProperty('--tc', d.color); };
+    $$('#ti button', m).forEach(b => b.onclick = () => { d.icon = b.dataset.i; $$('#ti button', m).forEach(x => x.classList.toggle('sel', x === b)); prev(); });
+    $('#tiOwn', m).oninput = e => { const v = e.target.value.trim(); if (v) { d.icon = v; $$('#ti button', m).forEach(x => x.classList.remove('sel')); prev(); } };
+    $$('#tc button', m).forEach(b => b.onclick = () => { d.color = b.dataset.c; $$('#tc button', m).forEach(x => x.classList.toggle('sel', x === b)); prev(); });
+    $('#cancel', m).onclick = () => { closeModal(); if (onCancel) onCancel(); };
+    $('#ok', m).onclick = () => {
+      d.name = val(m, '#tn'); if (!d.name) return $('#tn', m).focus();
+      if (noteTags().some(x => x.id !== d.id && x.name.toLowerCase() === d.name.toLowerCase())) return toast('You already have that tag', '', '🏷️');
+      if (isNew) state.noteTags.push(d); else Object.assign(t, d);
+      save(); closeModal(); if (onSave) onSave(isNew ? d : t); else render();
+    };
+    if ($('#rm', m)) $('#rm', m).onclick = () => {
+      const n = state.notes.filter(x => x.tag === t.id).length;
+      confirmBox(`Delete the tag "${t.name}"?${n ? ` Its ${n} ${n === 1 ? 'note keeps' : 'notes keep'} their text and become untagged.` : ''}`, () => {
+        state.noteTags = state.noteTags.filter(x => x !== t); state.notes.forEach(x => { if (x.tag === t.id) x.tag = ''; }); if (noteFilter === t.id) noteFilter = 'All'; save(); render(); if (onSave) ACT.noteTags();
+      });
+    };
+  });
+}
+ACT.noteTagNew = () => tagModal(null);
+/* all tags at once: reorder, edit, add */
+ACT.noteTags = () => {
+  const tags = noteTags();
+  modal(`<h2>Note tags</h2><div class="small muted" style="margin:-6px 0 10px">Rename a tag, change its icon or colour, or add your own.</div>
+    <div class="tag-list">${tags.map((t, i) => `<div class="exp" style="--tc:${t.color}"><span class="tag-preview sm">${t.icon}</span><div style="flex:1">${esc(t.name)}<div class="small faint">${state.notes.filter(n => n.tag === t.id).length} notes</div></div>
+      <button class="icon-btn" data-mv="${i}" data-d="-1" title="Move up">${icon('chevU')}</button><button class="icon-btn" data-mv="${i}" data-d="1" title="Move down">${icon('chevD')}</button><button class="icon-btn" data-ed="${t.id}" title="Edit">${icon('edit')}</button></div>`).join('')}</div>
+    <div class="foot"><button class="btn" id="add" style="margin-right:auto">+ New tag</button><button class="btn primary" data-act="close">Done</button></div>`, m => {
+    $$('[data-ed]', m).forEach(b => b.onclick = () => tagModal(state.noteTags.find(t => t.id === b.dataset.ed), () => { render(); ACT.noteTags(); }, () => ACT.noteTags()));
+    $$('[data-mv]', m).forEach(b => b.onclick = () => { const i = Number(b.dataset.mv), j = i + Number(b.dataset.d), a = state.noteTags; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(); render(); ACT.noteTags(); });
+    $('#add', m).onclick = () => tagModal(null, () => { render(); ACT.noteTags(); }, () => ACT.noteTags());
+  });
+};
 /* ================= Sunday reset ================= */
 PAGES.reset = () => {
   const mon = mondayOf(new Date()); const wk = dk(mon); const r = state.resets[wk] || (state.resets[wk] = { checks: {}, wins: '', drained: '', next: ['', '', ''] });

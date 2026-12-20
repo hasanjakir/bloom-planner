@@ -73,10 +73,10 @@ function loadSample(name) {
     }
   }
   s.notes = [
-    { id: uid(), title: 'Lisbon trip ideas', tag: 'Social & Relationships', body: '- Pastéis de Belém early, before the queue\n- Tram 28 at sunset\n- LX Factory on Sunday\n- Day trip to Sintra', pinned: true, updated: Date.now() - 60e3 },
-    { id: uid(), title: 'Morning routine v3', tag: 'Health & Body', body: 'Water -> stretch 10 min -> skincare -> coffee outside\n\n**No phone** until 9.', pinned: true, updated: Date.now() - 120e3 },
-    { id: uid(), title: 'Books to read next', tag: 'Growth', body: '- The Creative Act\n- Four Thousand Weeks\n- Pachinko', pinned: false, updated: Date.now() - 300e3 },
-    { id: uid(), title: 'Newsletter topics', tag: 'Work & Study', body: '1. How I plan a calm week\n2. Notion vs paper\n3. Designing for slow mornings', pinned: false, updated: Date.now() - 900e3 },
+    { id: uid(), title: 'Lisbon trip ideas', tag: 'social', body: '- Pastéis de Belém early, before the queue\n- Tram 28 at sunset\n- LX Factory on Sunday\n- Day trip to Sintra', pinned: true, updated: Date.now() - 60e3 },
+    { id: uid(), title: 'Morning routine v3', tag: 'health', body: 'Water -> stretch 10 min -> skincare -> coffee outside\n\n**No phone** until 9.', pinned: true, updated: Date.now() - 120e3 },
+    { id: uid(), title: 'Books to read next', tag: 'growth', body: '- The Creative Act\n- Four Thousand Weeks\n- Pachinko', pinned: false, updated: Date.now() - 300e3 },
+    { id: uid(), title: 'Newsletter topics', tag: 'work', body: '1. How I plan a calm week\n2. Notion vs paper\n3. Designing for slow mornings', pinned: false, updated: Date.now() - 900e3 },
   ];
   s.dashNote = s.notes[1].id;
   s.vision = [

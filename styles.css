@@ -825,6 +825,32 @@ html[data-theme=dark] .fl { color: #2b2027; }
 .album-card { display: flex; flex-direction: column; }
 .album-card .photo-frame { aspect-ratio: 4 / 3; }
 
+/* note tags with icons */
+.tag-chip .tag-ic { font-size: 13px; line-height: 1; }
+.tag-chip { box-shadow: inset 3px 0 0 var(--tc); }
+.tag-chip.on { box-shadow: none; }
+.add-chip { border-style: dashed; color: var(--ink3); background: transparent; cursor: pointer; }
+.note .tag-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--tc) 16%, transparent); color: var(--ink2); font-weight: 500; }
+.note { border-top: 3px solid color-mix(in srgb, var(--tc) 70%, transparent); }
+.tag-preview { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--tc) 20%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tc) 55%, transparent); }
+.tag-preview.sm { width: 30px; height: 30px; font-size: 16px; border-radius: 9px; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
+.swatch.sel { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tag-list { max-height: 50vh; overflow-y: auto; }
+
+/* account balances */
+.balances .card-head .right { display: flex; gap: 6px; flex-wrap: wrap; }
+.bal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.bal { text-align: left; padding: 12px 14px; border-radius: 16px; background: var(--empty); display: flex; flex-direction: column; gap: 2px; transition: transform .15s ease; min-width: 0; }
+.bal:hover { transform: translateY(-2px); }
+.bal-top { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); }
+.bal-ic { font-size: 18px; }
+.bal-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bal-num { font-family: var(--serif); font-size: 28px; line-height: 1.15; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.bal-num.faint { font-size: 18px; }
+.bal-flow { color: var(--ink3); min-height: 1em; }
+.bal-log { margin-top: 10px; } .bal-log summary { cursor: pointer; padding: 4px 0; }
+
 /* ================= iPad and iPhone ================= */
 .tabbar, .drawer-scrim { display: none; }
 @supports (height: 100dvh) { .app { height: 100dvh; } }

@@ -79,6 +79,7 @@ PAGES.money = () => {
   const prev = spentIn(monthKey(new Date(mm.getFullYear(), mm.getMonth() - 1, 1))); const change = prev ? Math.round((spent - prev) / prev * 100) : null;
   return head('Money', `${MON_LONG[mm.getMonth()]} ${mm.getFullYear()}`, `✨ ${ns} no-spend ${ns === 1 ? 'day' : 'days'} this month${change != null ? ` · ${change <= 0 ? 'down' : 'up'} ${Math.abs(change)}% on last month` : ''}`, `<button class="icon-btn" data-act="monNav" data-d="-1">${icon('chevL')}</button><button class="icon-btn" data-act="monNav" data-d="1">${icon('chevR')}</button><button class="btn" data-act="accounts">💳 Accounts</button><button class="btn primary" data-act="newExpense">+ Expense</button>`)
     + `<div class="today-grid">
+    ${balancesCard()}
     <section class="card span-8"><div class="small faint">Spent in ${MON_LONG[mm.getMonth()]}</div>
       <div class="row" style="align-items:baseline;gap:14px;margin:6px 0 14px;flex-wrap:wrap"><span class="big-num">${money(spent)}</span>${!budget ? `<span class="small muted">No monthly budget yet. Click a category below to give it one.</span>` : ''}<span class="small muted" style="${budget ? '' : 'display:none'}">of ${money(budget, 0)} budget · <b style="color:${left < 0 ? 'var(--bad)' : 'var(--ink)'};font-weight:500">${money(Math.abs(left))} ${left < 0 ? 'over' : 'left'}</b>${isCur && left > 0 ? ` · about ${money(left / daysLeft)}/day for ${daysLeft} days` : ''}</span></div>
       <div class="bar" style="height:8px;margin-bottom:18px"><i style="width:${clamp(spent / Math.max(budget, 1), 0, 1) * 100}%"></i></div>
@@ -105,15 +106,98 @@ ACT.editExpense = el => { const e = state.expenses.find(x => x.id === el.dataset
     $('#ok', m).onclick = () => { Object.assign(e, { amount: Number(val(m, '#ea')) || 0, note: val(m, '#en'), cat: val(m, '#ec'), acct: val(m, '#eacct'), date: val(m, '#ed') || e.date }); save(); closeModal(); render(); };
   }); };
 ACT.accounts = () => {
-  const row = a => `<div class="exp"><span>${ACCOUNT_ICONS[a.type] || '💳'}</span><div style="flex:1">${esc(a.name)}${a.last4 ? ` <span class="faint">··${esc(a.last4)}</span>` : ''}<div class="small faint">${{ card: 'Card', bank: 'Bank account', cash: 'Cash', wallet: 'Phone wallet' }[a.type] || 'Card'}</div></div><button class="btn small danger" data-rm="${a.id}">Remove</button></div>`;
+  const row = a => `<div class="exp"><span>${ACCOUNT_ICONS[a.type] || '💳'}</span><div style="flex:1">${esc(a.name)}${a.last4 ? ` <span class="faint">··${esc(a.last4)}</span>` : ''}<div class="small faint">${a.type === 'card' ? (a.credit ? 'Credit card' : 'Card') : ({ bank: 'Bank account', cash: 'Cash', wallet: 'Phone wallet' }[a.type] || 'Card')}${acctBalance(a) != null ? ` · ${a.credit ? 'owed ' : ''}${money(acctBalance(a))}` : ''}</div></div><button class="btn small" data-bal="${a.id}">${acctBalance(a) != null ? 'Balance' : 'Set balance'}</button><button class="btn small danger" data-rm="${a.id}">Remove</button></div>`;
   modal(`<h2>Accounts and cards</h2><div class="small muted" style="margin-top:-6px;margin-bottom:8px">Pick one when you log an expense to see what each card is paying for. Don't store full card numbers here; the last 4 digits are enough.</div>
     <div>${state.accounts.map(row).join('')}</div>
     <div class="row" style="margin-top:12px"><select class="input" id="at" style="width:150px"><option value="card">💳 Card</option><option value="bank">🏦 Bank</option><option value="cash">💵 Cash</option><option value="wallet">📱 Wallet</option></select><input class="input" id="an" placeholder="Name, e.g. Chase Sapphire"><input class="input" id="al" placeholder="Last 4" maxlength="4" style="width:84px"></div>
     <div class="foot"><button class="btn" data-act="close">Done</button><button class="btn primary" id="ok">Add</button></div>`, m => {
     $$('[data-rm]', m).forEach(b => b.onclick = () => { state.accounts = state.accounts.filter(a => a.id !== b.dataset.rm); save(); closeModal(); ACT.accounts(); render(); });
+    $$('[data-bal]', m).forEach(b => b.onclick = () => ACT.setBalance({ dataset: { id: b.dataset.bal } }));
     $('#ok', m).onclick = () => { const n = val(m, '#an'); if (!n) return $('#an', m).focus(); state.accounts.push({ id: uid(), name: n, type: val(m, '#at'), last4: val(m, '#al').replace(/\D/g, '').slice(0, 4) }); save(); closeModal(); ACT.accounts(); render(); };
   });
 };
+
+
+/* ================= Account balances ================= */
+/* each account can start from a balance on a date; spending from it after that date comes off,
+   money added (pay, top-ups, transfers in) goes on. Credit cards track what you owe instead. */
+const isCredit = a => a.type === 'card' && a.credit;
+function acctFlows(a) {
+  const from = a.balDate || '0000-00-00';
+  const spent = state.expenses.filter(e => e.acct === a.id && e.date >= from).reduce((s, e) => s + Number(e.amount || 0), 0);
+  const ins = (state.moneyIn || []).filter(x => x.date >= from);
+  const added = ins.filter(x => x.acct === a.id).reduce((s, x) => s + Number(x.amount || 0), 0);
+  const out = ins.filter(x => x.from === a.id).reduce((s, x) => s + Number(x.amount || 0), 0);
+  return { spent, added, out };
+}
+function acctBalance(a) {
+  if (a.bal == null) return null;
+  const f = acctFlows(a);
+  return isCredit(a) ? Number(a.bal) + f.spent - f.added + f.out  // owed on the card: spending adds, payments reduce
+    : Number(a.bal) - f.spent + f.added - f.out;
+}
+function balancesCard() {
+  const rows = state.accounts.map(a => ({ a, b: acctBalance(a), f: acctFlows(a) }));
+  const tracked = rows.filter(r => r.b != null);
+  const net = tracked.reduce((s, r) => s + (isCredit(r.a) ? -r.b : r.b), 0);
+  return `<section class="card span-12 balances"><div class="card-head"><div><h2>Balances</h2><div class="card-sub">${tracked.length ? `Right now, across ${tracked.length} ${tracked.length === 1 ? 'account' : 'accounts'}: <b style="color:${net < 0 ? 'var(--bad)' : 'var(--ink)'}">${money(net)}</b>` : 'Add a starting balance to see what each account holds'}</div></div>
+    <div class="right"><button class="btn small" data-act="moneyIn">+ Add money</button><button class="btn small" data-act="moneyMove">⇄ Move money</button><button class="btn ghost small" data-act="accounts">Manage</button></div></div>
+    <div class="bal-grid">${rows.map(({ a, b, f }) => `<button class="bal" data-act="setBalance" data-id="${a.id}">
+      <div class="bal-top"><span class="bal-ic">${ACCOUNT_ICONS[a.type] || '💳'}</span><span class="bal-name">${esc(a.name)}${a.last4 ? ` <span class="faint">··${esc(a.last4)}</span>` : ''}</span></div>
+      ${b == null ? `<div class="bal-num faint">Set balance</div><div class="small faint">Tap to add a starting balance</div>`
+        : `<div class="bal-num" style="${!isCredit(a) && b < 0 ? 'color:var(--bad)' : ''}">${money(b)}</div>
+           <div class="small faint">${isCredit(a) ? `owed${a.limit ? ` · ${money(Math.max(0, a.limit - b), 0)} available` : ''}` : 'available'} · since ${fmtShort(a.balDate)}</div>
+           ${isCredit(a) && a.limit ? `<div class="bar" style="height:5px;margin-top:6px"><i style="width:${clamp(b / a.limit, 0, 1) * 100}%;background:${b / a.limit > .8 ? 'var(--bad)' : 'var(--s1)'}"></i></div>` : ''}
+           <div class="small bal-flow">${f.spent ? `−${money(f.spent, 0)} spent` : ''}${f.added ? ` ${f.spent ? '· ' : ''}+${money(f.added, 0)} in` : ''}${f.out ? ` · −${money(f.out, 0)} moved out` : ''}</div>`}
+    </button>`).join('')}</div>
+    ${(state.moneyIn || []).length ? `<details class="bal-log"><summary class="small muted">Money added and moved (${state.moneyIn.length})</summary>${[...state.moneyIn].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 30).map(x => { const to = acctOf(x.acct), fr = acctOf(x.from); return `<div class="exp"><span>${x.from ? '⇄' : '➕'}</span><div>${esc(x.note || (x.from ? 'Transfer' : 'Money in'))}<div class="small faint">${x.date} · ${fr ? esc(fr.name) + ' → ' : ''}${to ? esc(to.name) : '?'}</div></div><span class="amt">${money(x.amount)}</span><button class="icon-btn" data-act="rmMoneyIn" data-id="${x.id}" title="Remove">${icon('x')}</button></div>`; }).join('')}</details>` : ''}
+  </section>`;
+}
+const fmtShort = k => { if (!k) return 'the start'; const d = parseDk(k); return `${d.getDate()} ${MON[d.getMonth()]}`; };
+const acctOptions = (sel, skip) => state.accounts.filter(a => a.id !== skip).map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${ACCOUNT_ICONS[a.type] || '💳'} ${esc(a.name)}${a.last4 ? ' ··' + esc(a.last4) : ''}</option>`).join('');
+ACT.setBalance = el => {
+  const a = acctOf(el.dataset.id); if (!a) return; const cur = acctBalance(a);
+  modal(`<h2>${ACCOUNT_ICONS[a.type] || '💳'} ${esc(a.name)}</h2><div class="stack">
+    ${a.type === 'card' ? `<div class="seg" id="ct"><button type="button" class="${a.credit ? '' : 'on'}" data-v="0">Debit card</button><button type="button" class="${a.credit ? 'on' : ''}" data-v="1">Credit card</button></div>` : ''}
+    <label class="field"><span id="bl">${a.credit ? 'Amount you owe on it right now' : 'Balance right now'}</span><input class="input" id="bv" type="number" step="0.01" value="${cur != null ? Math.round(cur * 100) / 100 : ''}" placeholder="0.00"></label>
+    <label class="field" id="limWrap" style="${a.credit ? '' : 'display:none'}">Credit limit (optional)<input class="input" id="blim" type="number" step="1" min="0" value="${a.limit || ''}"></label>
+    <label class="field">Counting from<input class="input" id="bd" type="date" value="${todayKey()}"></label>
+    <div class="small faint">From that day on, expenses paid with this ${a.type === 'cash' ? 'cash' : 'account'} come off the balance and money you add goes on. Saving a new balance starts the count again.</div></div>
+    <div class="foot">${a.bal != null ? '<button class="btn" id="clr" style="margin-right:auto">Stop tracking</button>' : ''}<button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Save</button></div>`, m => {
+    let credit = !!a.credit;
+    $$('#ct button', m).forEach(b => b.onclick = () => { credit = b.dataset.v === '1'; $$('#ct button', m).forEach(x => x.classList.toggle('on', x === b)); $('#bl', m).textContent = credit ? 'Amount you owe on it right now' : 'Balance right now'; $('#limWrap', m).style.display = credit ? '' : 'none'; });
+    $('#ok', m).onclick = () => {
+      const v = $('#bv', m).value; if (v === '') return $('#bv', m).focus();
+      // the balance entered is "as of the end of that day"; spending already logged on that day is part of it
+      const d = val(m, '#bd') || todayKey(); const sameDay = state.expenses.filter(e => e.acct === a.id && e.date === d).reduce((s, e) => s + Number(e.amount || 0), 0);
+      const inDay = (state.moneyIn || []).filter(x => x.date === d); const addDay = inDay.filter(x => x.acct === a.id).reduce((s, x) => s + Number(x.amount), 0), outDay = inDay.filter(x => x.from === a.id).reduce((s, x) => s + Number(x.amount), 0);
+      a.credit = credit; a.limit = credit ? Number($('#blim', m).value) || 0 : 0; a.balDate = d;
+      a.bal = credit ? Number(v) - sameDay + addDay - outDay : Number(v) + sameDay - addDay + outDay;
+      save(); closeModal(); render(); toast('Balance saved', `${a.name}: ${money(Number(v))}`, '💰');
+    };
+    if ($('#clr', m)) $('#clr', m).onclick = () => { delete a.bal; delete a.balDate; save(); closeModal(); render(); };
+  });
+};
+function moneyInModal(transfer) {
+  if (!state.accounts.length) return toast('Add an account first', 'Use Manage on the Balances card.', '💳');
+  modal(`<h2>${transfer ? 'Move money' : 'Add money'}</h2><div class="stack">
+    <div class="row"><input class="input" id="ma" type="number" step="0.01" min="0" placeholder="Amount" style="width:140px"><input class="input" id="mn" placeholder="${transfer ? 'e.g. Pay off credit card' : 'e.g. Salary, refund, gift'}"></div>
+    ${transfer ? `<label class="field">From<select class="input" id="mf">${acctOptions(state.accounts.find(a => a.type === 'bank')?.id)}</select></label>` : ''}
+    <label class="field">${transfer ? 'To' : 'Into'}<select class="input" id="mt">${acctOptions(transfer ? state.accounts.find(a => a.credit)?.id : state.accounts.find(a => a.type === 'bank')?.id)}</select></label>
+    <label class="field">Date<input class="input" id="md" type="date" value="${todayKey()}"></label>
+    ${transfer ? '<div class="small faint">Paying a credit card from your bank? Move money from the bank to the card; it lowers what you owe.</div>' : ''}</div>
+    <div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">${transfer ? 'Move' : 'Add'}</button></div>`, m => {
+    $('#ok', m).onclick = () => {
+      const amt = Number($('#ma', m).value); if (!amt) return $('#ma', m).focus();
+      const from = transfer ? val(m, '#mf') : '', to = val(m, '#mt'); if (transfer && from === to) return toast('Pick two different accounts', '', '⇄');
+      (state.moneyIn = state.moneyIn || []).push({ id: uid(), amount: amt, acct: to, from, note: val(m, '#mn'), date: val(m, '#md') || todayKey() });
+      save(); closeModal(); render();
+    };
+  });
+}
+ACT.moneyIn = () => moneyInModal(false);
+ACT.moneyMove = () => moneyInModal(true);
+ACT.rmMoneyIn = el => confirmBox('Remove this entry? Balances will be recalculated.', () => { state.moneyIn = (state.moneyIn || []).filter(x => x.id !== el.dataset.id); save(); render(); });
 
 /* ================= Google Calendars (several, read only) ================= */
 const GCAL_COLORS = ['#4f8a8a', '#7a6aa6', '#c08a3e', '#5f7aa6', '#b5786a'];

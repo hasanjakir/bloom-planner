@@ -213,19 +213,45 @@ const ALBUMS = {
 const albList = k => state[ALBUMS[k].list] || (state[ALBUMS[k].list] = []);
 const albIdx = k => clamp(state[ALBUMS[k].idx] || 0, 0, Math.max(0, albList(k).length - 1));
 const photoTimers = {};
+/* how often each frame changes, in seconds, and whether it shuffles */
+const ALB_EVERY = [[5, '5 seconds'], [10, '10 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes'], [900, '15 minutes'], [3600, '1 hour'], [86400, 'Once a day']];
+const albEvery = k => k === 'fam' ? (state.settings.famEvery || 15) : (state.settings.albumEvery || 10);
+const albShuffle = k => k === 'fam' ? !!state.settings.famShuffle : state.settings.albumShuffle !== false;
+function nextPhoto(k) {
+  const n = albList(k).length, i = albIdx(k); if (n < 2) return 0;
+  if (!albShuffle(k)) return (i + 1) % n;
+  let j = i; while (j === i) j = Math.floor(Math.random() * n); return j;
+}
+ACT.albumPlay = el => {
+  const k = el.dataset.alb || 'alb'; const cur = albEvery(k);
+  modal(`<h2>${k === 'fam' ? 'Family photo' : 'Photo album'}</h2><div class="stack">
+    <label class="field">Change the photo every<select class="input" id="ae">${ALB_EVERY.map(([v, n]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${n}</option>`).join('')}${ALB_EVERY.some(x => x[0] === cur) ? '' : `<option value="${cur}" selected>${cur} seconds</option>`}<option value="custom">Custom…</option></select></label>
+    <label class="field" id="aeCustomWrap" style="display:none">Seconds<input class="input" type="number" min="3" max="86400" id="aeCustom" value="${cur}"></label>
+    <label class="row small"><input type="checkbox" id="ash" ${albShuffle(k) ? 'checked' : ''}> Shuffle: show the photos in a random order</label>
+    <div class="small faint">The photo holds still while your mouse is over it.</div></div>
+    <div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Save</button></div>`, m => {
+    $('#ae', m).onchange = () => { $('#aeCustomWrap', m).style.display = $('#ae', m).value === 'custom' ? '' : 'none'; };
+    $('#ok', m).onclick = () => {
+      const v = $('#ae', m).value === 'custom' ? clamp(Math.round(Number($('#aeCustom', m).value) || 10), 3, 86400) : Number($('#ae', m).value);
+      if (k === 'fam') { state.settings.famEvery = v; state.settings.famShuffle = $('#ash', m).checked; } else { state.settings.albumEvery = v; state.settings.albumShuffle = $('#ash', m).checked; }
+      save(); closeModal(); redrawAlbum(k);
+    };
+  });
+};
+const everyLabel = s => s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : s < 86400 ? `${Math.round(s / 3600)} h` : 'daily';
 function frameHtml(k) {
   const A = ALBUMS[k], ps = albList(k), i = albIdx(k), p = ps[i];
   return `<div class="photo-frame" id="${A.frame}" data-alb="${k}">${p ? `<img src="${p.src}" alt="" draggable="false" style="object-position:${p.pos || '50% 50%'};transform:scale(${p.zoom || 1});transform-origin:${p.pos || '50% 50%'}">` : `<label class="photo-empty"><input type="file" accept="image/*" multiple hidden data-photo-input="${k}"><div style="font-size:34px">${A.icon}</div><div class="serif" style="font-size:22px">${A.empty}</div><div class="small faint">${A.hint}</div></label>`}
       ${p && p.caption ? `<div class="photo-cap">${esc(p.caption)}</div>` : ''}
-      ${p ? `<div class="photo-tools"><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input="${k}"></label><button class="icon-btn" data-act="photoEdit" data-alb="${k}" title="Caption and zoom">${icon('edit')}</button></div>` : ''}
+      ${p ? `<div class="photo-tools"><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input="${k}"></label><button class="icon-btn" data-act="photoEdit" data-alb="${k}" title="Caption and zoom">${icon('edit')}</button>${k === 'fam' && ps.length > 1 ? `<button class="icon-btn" data-act="albumPlay" data-alb="fam" title="Shuffle and timing">${icon('refresh')}</button>` : ''}</div>` : ''}
       ${ps.length > 1 ? `<button class="icon-btn photo-prev" data-act="photoNav" data-alb="${k}" data-d="-1">${icon('chevL')}</button><button class="icon-btn photo-next" data-act="photoNav" data-alb="${k}" data-d="1">${icon('chevR')}</button><div class="photo-dots">${ps.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     </div>`;
 }
 function photoCard() { return `<section class="card photo-card" id="photoCard">${frameHtml('fam')}</section>`; }
 function albumCard() {
   const ps = albList('alb');
-  return `<section class="card album-card span-4" id="albumCard"><div class="card-head"><div><h2>Photo album</h2><div class="card-sub">${ps.length ? `${albIdx('alb') + 1} of ${ps.length}` : 'Your favourite moments'}</div></div>
-    <div class="right"><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input="alb"></label></div></div>${frameHtml('alb')}</section>`;
+  return `<section class="card album-card span-4" id="albumCard"><div class="card-head"><div><h2>Photo album</h2><div class="card-sub">${ps.length ? `${albIdx('alb') + 1} of ${ps.length}${ps.length > 1 ? ` · ${albShuffle('alb') ? 'shuffles' : 'changes'} every ${everyLabel(albEvery('alb'))}` : ''}` : 'Your favourite moments'}</div></div>
+    <div class="right"><button class="icon-btn" data-act="albumPlay" data-alb="alb" title="Shuffle and timing">${icon('refresh')}</button><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input="alb"></label></div></div>${frameHtml('alb')}</section>`;
 }
 function redrawAlbum(k) { const c = $('#' + ALBUMS[k].id); if (!c) return; c.outerHTML = k === 'fam' ? photoCard() : albumCard(); mountPhoto(k); }
 function mountPhoto(only) {
@@ -237,7 +263,7 @@ function mountPhoto(only) {
     });
     const fr = $('#' + A.frame); const img = fr && fr.querySelector('img');
     clearInterval(photoTimers[k]);
-    if (albList(k).length > 1) photoTimers[k] = setInterval(() => { if (route !== 'today' || $('#overlay') || !$('#' + A.id)) return; if ($('#' + A.frame)?.matches(':hover')) return; state[A.idx] = (albIdx(k) + 1) % albList(k).length; redrawAlbum(k); }, k === 'fam' ? 15000 : 9000);
+    if (albList(k).length > 1) photoTimers[k] = setInterval(() => { if (route !== 'today' || $('#overlay') || !$('#' + A.id)) return; if ($('#' + A.frame)?.matches(':hover')) return; state[A.idx] = nextPhoto(k); redrawAlbum(k); }, albEvery(k) * 1000);
     if (!img) continue;
     let drag = null; const p = albList(k)[albIdx(k)];
     fr.addEventListener('pointerdown', e => { if (e.target.closest('button, label')) return; const [x, y] = (p.pos || '50% 50%').split(' ').map(parseFloat); drag = { sx: e.clientX, sy: e.clientY, x, y }; fr.setPointerCapture(e.pointerId); fr.classList.add('dragging'); });
@@ -251,7 +277,7 @@ ACT.photoNav = el => { const k = el.dataset.alb || 'fam'; const n = albList(k).l
 ACT.photoEdit = el => {
   const k = el.dataset.alb || 'fam'; const p = albList(k)[albIdx(k)]; if (!p) return;
   modal(`<h2>Photo</h2><div class="stack"><img src="${p.src}" style="width:100%;max-height:260px;object-fit:contain;border-radius:14px;background:#f6eef0"><label class="field">Caption<input class="input" id="pc" value="${esc(p.caption || '')}" placeholder="${k === 'fam' ? 'e.g. Eid with the family, 2026' : 'e.g. Beach trip, summer 2026'}"></label>
-    <label class="field">Zoom<input type="range" id="pz" min="1" max="3" step=".05" value="${p.zoom || 1}" style="--p:${((p.zoom || 1) - 1) / 2 * 100}%"></label><div class="small faint">Tip: drag the photo in its frame to choose which part shows. Photos change every ${k === 'fam' ? 15 : 9} seconds.</div></div>
+    <label class="field">Zoom<input type="range" id="pz" min="1" max="3" step=".05" value="${p.zoom || 1}" style="--p:${((p.zoom || 1) - 1) / 2 * 100}%"></label><div class="small faint">Tip: drag the photo in its frame to choose which part shows. Photos change every ${everyLabel(albEvery(k))}; change that with the ⟳ button.</div></div>
     <div class="foot"><button class="btn danger" id="rm" style="margin-right:auto">Remove photo</button><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Save</button></div>`, m => {
     $('#pz', m).oninput = e => e.target.style.setProperty('--p', (e.target.value - 1) / 2 * 100 + '%');
     $('#ok', m).onclick = () => { p.caption = val(m, '#pc'); p.zoom = Number($('#pz', m).value); save(); closeModal(); render(); };

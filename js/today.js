@@ -476,7 +476,7 @@ function openQuickAdd(kind = 'task') {
       if (kind === 'task') state.tasks.push({ id: uid(), text: a, date: val(m, '#qa2') || todayKey(), time: val(m, '#qa3'), done: false });
       if (kind === 'event') state.events.push({ id: uid(), title: a, date: val(m, '#qa2') || todayKey(), start: val(m, '#qa3') || '09:00', end: val(m, '#qa4') || '10:00', color: EVENT_COLORS[state.events.length % EVENT_COLORS.length], repeat: 'none' });
       if (kind === 'expense') { state.settings.lastAcct = val(m, '#qa4'); state.expenses.push({ id: uid(), amount: Number(a) || 0, note: val(m, '#qa2'), cat: val(m, '#qa3'), acct: val(m, '#qa4'), date: todayKey() }); }
-      if (kind === 'note') state.notes.unshift({ id: uid(), title: a, body: val(m, '#qa2'), tag: 'Ideas', pinned: false, updated: Date.now() });
+      if (kind === 'note') state.notes.unshift({ id: uid(), title: a, body: val(m, '#qa2'), tag: (noteTags().find(t => t.id === 'ideas') || noteTags()[0] || {}).id || '', pinned: false, updated: Date.now() });
       save(); closeModal(); render(); toast('Added', a, '✓');
     };
     $('#ok', m).onclick = ok;
