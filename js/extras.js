@@ -228,20 +228,25 @@ ACT.albumPlay = el => {
     <label class="field">Change the photo every<select class="input" id="ae">${ALB_EVERY.map(([v, n]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${n}</option>`).join('')}${ALB_EVERY.some(x => x[0] === cur) ? '' : `<option value="${cur}" selected>${cur} seconds</option>`}<option value="custom">Custom…</option></select></label>
     <label class="field" id="aeCustomWrap" style="display:none">Seconds<input class="input" type="number" min="3" max="86400" id="aeCustom" value="${cur}"></label>
     <label class="row small"><input type="checkbox" id="ash" ${albShuffle(k) ? 'checked' : ''}> Shuffle: show the photos in a random order</label>
+    <label class="row small"><input type="checkbox" id="amo" ${albMotion(k) ? 'checked' : ''}> Gentle motion: a slow pan and zoom on each photo</label>
     <div class="small faint">The photo holds still while your mouse is over it.</div></div>
     <div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Save</button></div>`, m => {
     $('#ae', m).onchange = () => { $('#aeCustomWrap', m).style.display = $('#ae', m).value === 'custom' ? '' : 'none'; };
     $('#ok', m).onclick = () => {
       const v = $('#ae', m).value === 'custom' ? clamp(Math.round(Number($('#aeCustom', m).value) || 10), 3, 86400) : Number($('#ae', m).value);
       if (k === 'fam') { state.settings.famEvery = v; state.settings.famShuffle = $('#ash', m).checked; } else { state.settings.albumEvery = v; state.settings.albumShuffle = $('#ash', m).checked; }
+      state.settings[k === 'fam' ? 'famMotion' : 'albumMotion'] = $('#amo', m).checked;
       save(); closeModal(); redrawAlbum(k);
     };
   });
 };
 const everyLabel = s => s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : s < 86400 ? `${Math.round(s / 3600)} h` : 'daily';
+// gentle pan and zoom on album photos (on unless turned off for that album)
+const albMotion = k => state.settings[k === 'fam' ? 'famMotion' : 'albumMotion'] !== false;
 function frameHtml(k) {
   const A = ALBUMS[k], ps = albList(k), i = albIdx(k), p = ps[i];
-  return `<div class="photo-frame" id="${A.frame}" data-alb="${k}">${p ? `<img src="${p.src}" alt="" draggable="false" style="object-position:${p.pos || '50% 50%'};transform:scale(${p.zoom || 1});transform-origin:${p.pos || '50% 50%'}">` : `<label class="photo-empty"><input type="file" accept="image/*" multiple hidden data-photo-input="${k}"><div style="font-size:34px">${A.icon}</div><div class="serif" style="font-size:22px">${A.empty}</div><div class="small faint">${A.hint}</div></label>`}
+  const kb = p && albMotion(k) ? ` kb kb-${i % 4}` : '';
+  return `<div class="photo-frame${kb}" id="${A.frame}" data-alb="${k}">${p ? `<img src="${p.src}" alt="" draggable="false" style="object-position:${p.pos || '50% 50%'};transform:scale(${p.zoom || 1});transform-origin:${p.pos || '50% 50%'}">` : `<label class="photo-empty"><input type="file" accept="image/*" multiple hidden data-photo-input="${k}"><div style="font-size:34px">${A.icon}</div><div class="serif" style="font-size:22px">${A.empty}</div><div class="small faint">${A.hint}</div></label>`}
       ${p && p.caption ? `<div class="photo-cap">${esc(p.caption)}</div>` : ''}
       ${p ? `<div class="photo-tools"><label class="icon-btn" title="Add photos">${icon('plus')}<input type="file" accept="image/*" multiple hidden data-photo-input="${k}"></label><button class="icon-btn" data-act="photoEdit" data-alb="${k}" title="Caption and zoom">${icon('edit')}</button>${k === 'fam' && ps.length > 1 ? `<button class="icon-btn" data-act="albumPlay" data-alb="fam" title="Shuffle and timing">${icon('refresh')}</button>` : ''}</div>` : ''}
       ${ps.length > 1 ? `<button class="icon-btn photo-prev" data-act="photoNav" data-alb="${k}" data-d="-1">${icon('chevL')}</button><button class="icon-btn photo-next" data-act="photoNav" data-alb="${k}" data-d="1">${icon('chevR')}</button><div class="photo-dots">${ps.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}

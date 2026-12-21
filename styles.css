@@ -1076,3 +1076,16 @@ html[data-theme=dark] .sync-pill.error { background: #4a2a2e; color: #ffc9c9; }
 .mm-fill .mood-strip { flex: 1; height: auto; min-height: 72px; }
 /* 1.10.2: photos never stretch their frame; the frame keeps its slot and the photo fills it */
 .photo-frame > img { position: absolute; inset: 0; }
+
+/* 1.11: Ken Burns style drift on album photos. Uses the separate scale/translate properties,
+   so it adds on top of your own crop and zoom instead of replacing them. */
+.photo-frame.kb img { animation: kbA 22s ease-in-out infinite alternate; will-change: scale, translate; }
+.photo-frame.kb-1 img { animation-name: kbB; animation-duration: 24s; }
+.photo-frame.kb-2 img { animation-name: kbC; animation-duration: 20s; }
+.photo-frame.kb-3 img { animation-name: kbD; animation-duration: 26s; }
+@keyframes kbA { from { scale: 1.02; translate: 0 0; } to { scale: 1.1; translate: -2% -1.5%; } }
+@keyframes kbB { from { scale: 1.1; translate: 1.5% 1%; } to { scale: 1.03; translate: -1% 0; } }
+@keyframes kbC { from { scale: 1.03; translate: -1.5% 1%; } to { scale: 1.1; translate: 1.5% -1%; } }
+@keyframes kbD { from { scale: 1.08; translate: 0 -1.5%; } to { scale: 1.02; translate: 0 1%; } }
+.photo-frame.dragging img { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .photo-frame.kb img { animation: none; } }
