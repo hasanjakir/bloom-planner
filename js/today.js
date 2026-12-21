@@ -51,7 +51,8 @@ PAGES.today = () => {
     <section class="card sleep span-4" id="sleepCard">
       <div class="card-head" style="margin-bottom:0"><div><h2>Sleep</h2></div><div class="right small" style="color:rgba(239,234,255,.7)" id="sleepNote">${sleepNote()}</div></div>
       <div id="arcBox">${sleepArc(sleepHours())}</div>
-      <div class="week">${[6, 5, 4, 3, 2, 1, 0].map(i => { const dd = addDays(new Date(), -i); const v = (state.log[dk(dd)] || {}).sleep || 0; return `<div class="${i === 0 ? 'today' : ''}"><i style="height:${Math.max(4, v * 4)}px" title="${v}h"></i>${DOW[dd.getDay()][0]}</div>`; }).join('')}</div>
+      ${sleepTimesHtml()}${sleepQualityHtml()}
+      <div class="week">${[6, 5, 4, 3, 2, 1, 0].map(i => { const dd = addDays(new Date(), -i); const v = (state.log[dk(dd)] || {}).sleep || 0; return `<div class="${i === 0 ? 'today' : ''}"><i style="height:${Math.max(4, v * 6)}px" title="${v}h"></i>${DOW[dd.getDay()][0]}</div>`; }).join('')}</div>${sleepStatsHtml()}
     </section>
 
     <!-- 3. must-dos and music -->
@@ -329,7 +330,7 @@ function mountSleepDrag() {
     const x = (e.clientX - r.left) / r.width * 300 - 150, y = 165 - (e.clientY - r.top) / r.height * 190;
     let a = Math.atan2(Math.max(y, 0), x); const t = 1 - a / Math.PI; const hrs = Math.round((3 + t * 9) * 2) / 2;
     const sh = state.habits.find(h => h.kind === 'sleep'); const before = sh && hdone(sh, todayKey());
-    dayLog(todayKey()).sleep = hrs; if (sh && !before && hdone(sh, todayKey())) gainFx(sh);
+    const L = dayLog(todayKey()); L.sleep = hrs; if (L.bed) { L.wake = minToTime(timeToMin(L.bed) + hrs * 60); const w = $('#slWake'); if (w) w.value = L.wake; } if (sh && !before && hdone(sh, todayKey())) gainFx(sh);
     box.innerHTML = sleepArc(hrs); $('#sleepNote').textContent = sleepNote(); save();
   };
   box.addEventListener('pointerdown', e => { dragging = true; box.setPointerCapture(e.pointerId); setFrom(e); });
@@ -450,7 +451,7 @@ function shelfHtml(compact) {
   const y = new Date().getFullYear();
   const frame = `<div style="width:60px;height:74px;border-radius:4px;background:#f3e4cf;border:4px solid #c9a36a;display:grid;place-items:center;text-align:center;color:#6a3f2a;flex:none;cursor:pointer" data-act="nav" data-to="library" title="Reading goal"><div><div class="serif" style="font-size:24px;line-height:1">${booksDoneThisYear()}</div><div style="font-size:8px">of ${state.settings.bookGoal} in ${y}</div></div></div>`;
   const row1 = `<div class="shelf">${reading.slice(0, compact ? 2 : 6).map(b => `<div class="reading">${coverHtml(b)}<div class="meta">${esc(b.title)}<small>Page ${b.page || 0} of ${b.pages || '?'}</small></div></div>`).join('') || '<div class="small" style="opacity:.7;padding:20px 0">Add a book you are reading and it sits here.</div>'}
-    <div style="flex:1"></div>${(compact ? want.slice(0, 5) : want).map(b => spineHtml(b)).join('')}${plantSvg}</div><div class="plank"></div>`;
+    <div style="flex:1"></div>${(compact ? want.slice(0, 5) : want).map(b => tiltBook(b)).join('')}${plantSvg}</div><div class="plank"></div>`;
   const row2 = `<div class="shelf" style="min-height:${done.length ? 140 : 60}px">${(compact ? done.slice(-18) : done).map(b => tiltBook(b)).join('') || '<div class="small" style="opacity:.7;padding:16px 0">Finished books line up here.</div>'}<div style="flex:1"></div>${frame}${candleSvg}${catSvg}</div><div class="plank" style="margin-bottom:0"></div>`;
   return row1 + row2;
 }
@@ -546,3 +547,52 @@ ACT.moodWhy = el => { const m = moodOf(todayKey()); const w = el.dataset.w; m.wh
 BINDS.moodLine = el => { moodOf(todayKey()).line = el.value.trim(); save(); };
 
 function lum(hex) { if (!/^#[0-9a-f]{6}$/i.test(hex)) return .4; const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; }
+
+/* 1.9.1: the rest of the sleep card: bed and wake times, a wind-down countdown, last night's quality, and the week */
+const timeToMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const minToTime = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const fmtClock = t => { const m = timeToMin(t), h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+// usual bedtime: the middle of the last 14 logged bedtimes (counted from noon so 11pm and 1am sit together)
+function usualBed() {
+  const xs = []; for (let i = 0; i < 14; i++) { const b = (state.log[dk(addDays(new Date(), -i))] || {}).bed; if (b) xs.push((timeToMin(b) + 720) % 1440); }
+  if (!xs.length) return state.settings.bedtime || '23:00';
+  xs.sort((a, b) => a - b); return minToTime(xs[Math.floor(xs.length / 2)] - 720);
+}
+function windText() {
+  const bed = usualBed(), now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  let until = (timeToMin(bed) - nm + 1440) % 1440; if (until > 18 * 60) until -= 1440; // up to 6h past counts as "past bedtime"
+  if (until < 0) return `🌙 Past your usual bedtime (${fmtClock(bed)})`;
+  if (until <= 60) return `🌙 Wind down now: bed in ${until} min`;
+  if (until <= 180) { const w = until - 60; return `🌙 Wind down in ${[Math.floor(w / 60) ? Math.floor(w / 60) + 'h' : '', w % 60 ? (w % 60) + 'm' : ''].filter(Boolean).join(' ') || 'a moment'} · usual bedtime ${fmtClock(bed)}`; }
+  return `🌙 Usual bedtime ${fmtClock(bed)}`;
+}
+function sleepTimesHtml() {
+  const L = state.log[todayKey()] || {};
+  return `<div class="sl-times"><label>Bed<input type="time" id="slBed" value="${esc(L.bed || '')}" data-sl="bed"></label><span class="sl-arrow">→</span><label>Up<input type="time" id="slWake" value="${esc(L.wake || '')}" data-sl="wake"></label></div>
+    <div class="sl-wind" id="slWind">${windText()}</div>`;
+}
+const SLEEP_TAGS = [['caffeine', '☕', 'Caffeine'], ['screens', '📱', 'Screens'], ['stress', '😣', 'Stress'], ['exercise', '🏃', 'Exercise'], ['latemeal', '🍔', 'Late meal'], ['alcohol', '🍷', 'Alcohol'], ['nap', '💤', 'Nap'], ['noise', '🔊', 'Noise']];
+function sleepQualityHtml() {
+  const L = state.log[todayKey()] || {}, q = L.sq || 0, tags = L.stags || [];
+  return `<div class="sl-q"><span>How was last night?</span><div class="sl-stars">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= q ? 'on' : ''}" data-act="sleepQ" data-q="${n}" title="${['Awful', 'Poor', 'Okay', 'Good', 'Great'][n - 1]}">★</button>`).join('')}</div></div>
+    <div class="sl-tags">${SLEEP_TAGS.map(([id, ic, name]) => `<button class="${tags.includes(id) ? 'on' : ''}" data-act="sleepTag" data-t="${id}">${ic} ${name}</button>`).join('')}</div>`;
+}
+function sleepStatsHtml() {
+  const g = state.settings.sleepGoal; const days = [0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(new Date(), -i), L = state.log[dk(d)] || {}; return { d, v: L.sleep || 0, bed: L.bed }; }).filter(x => x.v);
+  if (!days.length) return '<div class="sl-stats empty">Log a few nights to see your week</div>';
+  const avg = days.reduce((a, x) => a + x.v, 0) / days.length, debt = days.reduce((a, x) => a + Math.max(0, g - x.v), 0), best = days.reduce((a, x) => x.v > a.v ? x : a);
+  const beds = days.filter(x => x.bed).map(x => (timeToMin(x.bed) + 720) % 1440);
+  let steady = '–'; if (beds.length >= 3) { const m = beds.reduce((a, b) => a + b, 0) / beds.length, sd = Math.sqrt(beds.reduce((a, b) => a + (b - m) ** 2, 0) / beds.length); steady = Math.round(clamp(100 - sd * 1.1, 0, 100)) + '%'; }
+  const r1 = v => Math.round(v * 10) / 10;
+  return `<div class="sl-stats"><div><b>${r1(avg)}h</b><span>Average</span></div><div title="Hours short of your ${g}h goal this week"><b>${debt ? r1(debt) + 'h' : '0'}</b><span>Sleep debt</span></div><div><b>${r1(best.v)}h</b><span>Best · ${DOW[best.d.getDay()]}</span></div><div title="How regular your bedtimes were this week"><b>${steady}</b><span>Steady</span></div></div>`;
+}
+document.addEventListener('change', e => {
+  const el = e.target; if (!el.dataset || !el.dataset.sl) return;
+  const L = dayLog(todayKey()); L[el.dataset.sl] = el.value;
+  if (L.bed && L.wake) { let mins = timeToMin(L.wake) - timeToMin(L.bed); if (mins <= 0) mins += 1440; const hrs = Math.round(mins / 15) / 4;
+    const sh = state.habits.find(h => h.kind === 'sleep'); const before = sh && hdone(sh, todayKey()); L.sleep = hrs; if (sh && !before && hdone(sh, todayKey())) gainFx(sh); }
+  save(); checkTrophies(); render();
+});
+ACT.sleepQ = el => { const L = dayLog(todayKey()), q = Number(el.dataset.q); L.sq = L.sq === q ? 0 : q; save(); $$('.sl-stars button').forEach((b, i) => b.classList.toggle('on', i < L.sq)); };
+ACT.sleepTag = el => { const L = dayLog(todayKey()), t = el.dataset.t; L.stags = (L.stags || []).includes(t) ? L.stags.filter(x => x !== t) : [...(L.stags || []), t]; save(); el.classList.toggle('on', L.stags.includes(t)); };
+setInterval(() => { const w = $('#slWind'); if (w) w.textContent = windText(); }, 60e3);
