@@ -76,11 +76,12 @@ PAGES.today = () => {
     ${spanTo(timesCard(), 4)}
 
     <!-- 6. mood this month and life balance -->
-    ${spanTo(moodMonthCard(), 6)}
-    <section class="card span-6">
+    ${spanTo(moodMonthCard(), 6).replace('class="card span-6"', 'class="card span-6 mm-fill"')}
+    <section class="card span-3 balance-narrow">
       <div class="card-head"><div><h2>Life balance</h2><div class="card-sub">Today's habits by area</div></div></div>
       ${balanceCard()}
     </section>
+    ${timePassingCard()}
 
     <!-- 7. forest -->
     ${spanTo(forestCard(), 12)}
@@ -596,3 +597,53 @@ document.addEventListener('change', e => {
 ACT.sleepQ = el => { const L = dayLog(todayKey()), q = Number(el.dataset.q); L.sq = L.sq === q ? 0 : q; save(); $$('.sl-stars button').forEach((b, i) => b.classList.toggle('on', i < L.sq)); };
 ACT.sleepTag = el => { const L = dayLog(todayKey()), t = el.dataset.t; L.stags = (L.stags || []).includes(t) ? L.stags.filter(x => x !== t) : [...(L.stags || []), t]; save(); el.classList.toggle('on', L.stags.includes(t)); };
 setInterval(() => { const w = $('#slWind'); if (w) w.textContent = windText(); }, 60e3);
+
+/* 1.10: time passing: how far through the day, week, month, year and life you are */
+function lifeBirth() {
+  if (state.settings.birthday) return state.settings.birthday;
+  const t = (state.times || []).find(x => /\b(my )?birthday\b/i.test(x.title || '') && /my|i was born/i.test((x.title || '') + ' ' + (x.note || '')));
+  return t ? t.date : '';
+}
+function timeSpans(now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth();
+  const day0 = new Date(y, m, now.getDate()), day1 = addDays(day0, 1);
+  const wk0 = mondayOf(now), wk1 = addDays(wk0, 7);
+  const mo0 = new Date(y, m, 1), mo1 = new Date(y, m + 1, 1);
+  const yr0 = new Date(y, 0, 1), yr1 = new Date(y + 1, 0, 1);
+  const rows = [
+    { id: 'day', label: 'Day', icon: '☀️', a: day0, b: day1 },
+    { id: 'week', label: 'Week', icon: '🗓️', a: wk0, b: wk1 },
+    { id: 'month', label: MON_LONG[m], icon: '🌙', a: mo0, b: mo1 },
+    { id: 'year', label: String(y), icon: '🌍', a: yr0, b: yr1 },
+  ];
+  const bd = lifeBirth();
+  if (bd) { const a = parseDk(bd), yrs = state.settings.lifeYears || 80; const b = new Date(a); b.setFullYear(a.getFullYear() + yrs); rows.push({ id: 'life', label: 'Life', icon: '🌱', a, b, yrs }); }
+  return rows.map(r => ({ ...r, p: clamp((now - r.a) / (r.b - r.a), 0, 1), left: Math.max(0, r.b - now) }));
+}
+function leftText(r) {
+  const ms = r.left, h = ms / 36e5, d = ms / 864e5;
+  if (r.id === 'day') return `${Math.floor(h)}h ${Math.floor((ms % 36e5) / 6e4)}m left`;
+  if (r.id === 'life') { const yl = d / 365.25; return yl >= 1 ? `~${Math.floor(yl)} years to fill` : `${Math.ceil(d)} days to fill`; }
+  const dd = Math.floor(d); return dd < 1 ? `${Math.ceil(h)}h left` : dd === 1 ? '1 day left' : `${dd} days left`;
+}
+function timeBarsInner() {
+  const rows = timeSpans();
+  return rows.map(r => `<div class="tp-row tp-${r.id}" data-tip="${esc(r.label)}: ${(r.p * 100).toFixed(4)}% · ${leftText(r)}">
+      <div class="tp-top"><span class="tp-lab"><i>${r.icon}</i>${esc(r.label)}</span><b class="tp-pct">${(r.p * 100).toFixed(2)}%</b></div>
+      <div class="tp-track"><div class="tp-fill" style="width:${(r.p * 100).toFixed(3)}%"></div></div>
+      <div class="tp-left">${leftText(r)}</div></div>`).join('')
+    + (lifeBirth() ? '' : `<button class="tp-set" data-act="lifeSet">🌱 Add your birthday to see your life bar</button>`);
+}
+function timePassingCard() {
+  return `<section class="card span-3 time-passing" id="timePassing">
+    <div class="card-head"><div><h2>Time passing</h2><div class="card-sub">Make the rest count</div></div><button class="icon-btn" data-act="lifeSet" title="Birthday and life span">${icon('gear')}</button></div>
+    <div class="tp-rows" id="tpRows">${timeBarsInner()}</div></section>`;
+}
+ACT.lifeSet = () => modal(`<h2>Your life bar</h2><p class="muted small" style="margin-top:-6px">Used only for the Life bar on Today. Stays in your planner.</p>
+  <div class="stack"><label class="small">Birthday<input class="input" type="date" id="lb" value="${esc(lifeBirth())}"></label>
+  <label class="small">Final age<input class="input" type="number" id="ly" min="30" max="120" value="${state.settings.lifeYears || 80}"></label></div>
+  <div class="foot">${state.settings.birthday ? '<button class="btn ghost" id="lclr">Remove</button>' : ''}<button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Save</button></div>`, m => {
+  $('#ok', m).onclick = () => { const b = val(m, '#lb'), y = Number(val(m, '#ly')) || 80; state.settings.birthday = b || ''; state.settings.lifeYears = clamp(Math.round(y), 30, 120); save(); closeModal(); render(); };
+  const c = $('#lclr', m); if (c) c.onclick = () => { state.settings.birthday = ''; save(); closeModal(); render(); };
+});
+setInterval(() => { const el = $('#tpRows'); if (el && !document.hidden) el.innerHTML = timeBarsInner(); }, 30e3);

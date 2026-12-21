@@ -360,7 +360,9 @@ PAGES.settings = () => head('Settings', 'Make it yours', syncOn() ? 'Saved on th
     <div class="row"><label class="field" style="flex:1">Currency symbol<input class="input" data-bind="set" data-k="currency" value="${esc(state.settings.currency)}"></label>
     <label class="field" style="flex:1">Books to read this year<input class="input" type="number" min="1" data-bind="set" data-k="bookGoal" value="${state.settings.bookGoal}"></label></div>
     <div class="row"><label class="field" style="flex:1">Glasses of water a day<input class="input" type="number" min="1" max="20" data-bind="set" data-k="waterGoal" value="${state.settings.waterGoal}"></label>
-    <label class="field" style="flex:1">Hours of sleep goal<input class="input" type="number" min="4" max="12" step=".5" data-bind="set" data-k="sleepGoal" value="${state.settings.sleepGoal}"></label></div></section>
+    <label class="field" style="flex:1">Hours of sleep goal<input class="input" type="number" min="4" max="12" step=".5" data-bind="set" data-k="sleepGoal" value="${state.settings.sleepGoal}"></label></div>
+    <div class="row"><label class="field" style="flex:1">Birthday (for the Life bar)<input class="input" type="date" data-bind="set" data-k="birthday" value="${esc(state.settings.birthday || lifeBirth())}"></label>
+    <label class="field" style="flex:1">Final age for the Life bar<input class="input" type="number" min="30" max="120" data-bind="set" data-k="lifeYears" value="${state.settings.lifeYears || 80}"></label></div></section>
   <section class="card span-6"><div class="card-head"><h2>Habits</h2><div class="right"><button class="btn small" data-act="newHabit">+ Habit</button></div></div>
     ${state.habits.map((h, i) => `<div class="exp"><span style="width:22px;height:22px;border-radius:7px;background:${HABIT_COLORS[h.color]?.[1]};display:grid;place-items:center">${icon(h.icon, 'style="width:13px;height:13px"')}</span><div>${esc(h.name)}<div class="small faint">${h.area} · goal ${h.target} ${esc(h.unit || '')}</div></div><span class="amt row" style="gap:4px"><button class="icon-btn" data-act="moveHabit" data-i="${i}" data-d="-1" title="Move up">${icon('chevU')}</button><button class="icon-btn" data-act="moveHabit" data-i="${i}" data-d="1" title="Move down">${icon('chevD')}</button><button class="icon-btn" data-act="editHabit" data-id="${h.id}">${icon('edit')}</button></span></div>`).join('')}</section>
   <section class="card span-6" style="display:flex;flex-direction:column;gap:12px"><h2>Forest</h2>
@@ -389,7 +391,7 @@ PAGES.settings_mount = () => {
 };
 function load2() { const base = blankState(); for (const k of Object.keys(base)) if (state[k] === undefined) state[k] = base[k]; state.settings = { ...base.settings, ...state.settings }; for (const k of ['forest', 'wx', 'gcal', 'spotify']) state[k] = { ...base[k], ...state[k] }; migrate(); applyTheme(); }
 BINDS.set = el => {
-  const k = el.dataset.k; if (k === 'name') state.name = el.value.trim(); else if (k === 'currency') state.settings.currency = el.value; else { const v = Number(el.value); if (!v) return; state.settings[k] = v;
+  const k = el.dataset.k; if (k === 'name') state.name = el.value.trim(); else if (k === 'currency') state.settings.currency = el.value; else if (k === 'birthday') state.settings.birthday = el.value; else if (k === 'lifeYears') { const v = Number(el.value); if (v < 30 || v > 120) return; state.settings.lifeYears = Math.round(v); } else { const v = Number(el.value); if (!v) return; state.settings[k] = v;
     if (k === 'waterGoal') { const h = state.habits.find(x => x.kind === 'water'); if (h) h.target = v; } if (k === 'sleepGoal') { const h = state.habits.find(x => x.kind === 'sleep'); if (h) h.target = v; } }
   save();
 };

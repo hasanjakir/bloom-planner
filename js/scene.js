@@ -213,8 +213,8 @@ function sleepArc(hours) {
 /* life balance concentric rings */
 function balanceRings(items, total) {
   const cx = 70, cy = 70; let out = '';
-  items.slice(0, 4).forEach((it, i) => { const r = 58 - i * 12; const C = 2 * Math.PI * r; out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-opacity=".15" stroke-width="8"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C * it.p} ${C}" transform="rotate(-90 ${cx} ${cy})" style="transition:stroke-dasharray .6s"/>`; });
-  return `<svg viewBox="0 0 140 140" style="width:140px;height:140px">${out}<text x="70" y="78" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="26" fill="#3a2a30">${Math.round(total * 100)}%</text></svg>`;
+  items.slice(0, 4).forEach((it, i) => { const r = 61 - i * 10.5; const C = 2 * Math.PI * r; out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-opacity=".15" stroke-width="7"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C * it.p} ${C}" transform="rotate(-90 ${cx} ${cy})" style="transition:stroke-dasharray .6s"/>`; });
+  return `<svg viewBox="0 0 140 140" style="width:140px;height:140px">${out}<text x="70" y="76" text-anchor="middle" font-size="18" fill="#3a2a30" style="fill:var(--ink);font-family:var(--serif)">${Math.round(total * 100)}%</text></svg>`;
 }
 
 /* book cover art */

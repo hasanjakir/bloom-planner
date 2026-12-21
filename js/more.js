@@ -343,7 +343,7 @@ function moodMonthCard() {
   const n = new Date(); const s = moodSeries(n.getFullYear(), n.getMonth()).filter(x => x.day <= n.getDate());
   const ms = s.filter(x => x.mood != null); const avg = ms.length ? ms.reduce((a, b) => a + b.mood, 0) / ms.length : null;
   return `<section class="card span-4"><div class="card-head"><div><h2>Mood this month</h2><div class="card-sub">${ms.length} check-ins${avg != null ? ` · mostly ${MOODS[Math.round(avg)].toLowerCase()}` : ''}</div></div><div class="right"><button class="icon-btn" data-act="nav" data-to="review" title="Year in review">${icon('arrow')}</button></div></div>
-    <div class="mood-strip">${s.map(x => `<i data-tip="${x.day} ${MON[n.getMonth()]}: ${x.mood != null ? MOODS[x.mood] + (x.energy != null ? ` · energy ${x.energy}%` : '') : 'no check-in'}" style="background:${x.mood != null ? MOOD_TINT[x.mood] : 'var(--empty)'};height:${x.energy != null ? 20 + x.energy * .5 : 14}px"></i>`).join('')}</div>
+    <div class="mood-strip">${s.map(x => `<i data-tip="${x.day} ${MON[n.getMonth()]}: ${x.mood != null ? MOODS[x.mood] + (x.energy != null ? ` · energy ${x.energy}%` : '') : 'no check-in'}" style="background:${x.mood != null ? MOOD_TINT[x.mood] : 'var(--empty)'};height:${((x.energy != null ? 20 + x.energy * .5 : 14) / 70 * 100).toFixed(1)}%"></i>`).join('')}</div>
     <div class="row small faint" style="gap:4px;margin-top:10px">${MOOD_TINT.map((c, i) => `<i class="dot" style="background:${c}" title="${MOODS[i]}"></i>`).join('')} rough → great · taller = more energy</div></section>`;
 }
 let reviewYear = null, reviewMonth = null;
