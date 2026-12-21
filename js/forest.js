@@ -218,8 +218,8 @@ function houseSvg(it, x, y, s) {
 function forestItemSvg(it) {
   const tip = esc(itemLabel(it));
   if (isFlyer(it)) return `<g class="fitem flybird${it.kind === 'butterfly' ? ' bfly' : ''}" data-tip="${tip}" data-act="forestItem" data-id="${it.id}" data-h="${hash(it.id)}" data-x="${it.x}" data-y="${it.y}" transform="translate(${it.x} ${it.y}) scale(${it.flip ? -1 : 1} 1)"><g class="bob" style="animation-delay:${(hash(it.id) % 50) / -10}s;animation-duration:${4 + hash(it.id) % 3}s">${flyerSvg(it)}</g></g>`;
-  if (it.kind === 'house') return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}">${houseSvg(it, it.x, it.y, 0.9 + clamp((it.y - 205) / 90, 0, 1) * 0.5)}</g>`;
-  const s = 0.55 + clamp((it.y - 205) / 90, 0, 1) * 0.6;
+  if (it.kind === 'house') return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}">${houseSvg(it, it.x, it.y, itemScale(it.x, it.y) * 1.25)}</g>`;
+  const s = itemScale(it.x, it.y);
   if (it.kind === 'tree' || it.kind === 'special') return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}">${treeSvg(it, it.x, it.y, s)}</g>`;
   return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}" transform="translate(${it.x} ${it.y}) scale(${s * (it.flip ? -1 : 1)} ${s})"><g class="graze" style="animation-delay:${(hash(it.id) % 40) / -10}s">${animalSvg(it)}</g></g>`;
 }
@@ -236,7 +236,7 @@ function autoSpot(kind) {
   const r = Math.random; const ground = state.forest.items.filter(i => !isFlyer(i));
   let best = null, bestD = -1;
   for (let t = 0; t < 40; t++) {
-    const p = kind === 'bird' ? { x: 680 + r() * 400, y: 36 + r() * 110 } : kind === 'butterfly' ? { x: 160 + r() * 880, y: 130 + r() * 60 } : kind === 'house' ? { x: 160 + r() * 880, y: 222 + r() * 40 } : { x: 110 + r() * 980, y: 212 + r() * 76 };
+    const p = kind === 'bird' ? { x: 680 + r() * 400, y: 36 + r() * 110 } : kind === 'butterfly' ? { x: 160 + r() * 880, y: 130 + r() * 60 } : terrainSpot(kind, r);
     const others = kind === 'bird' || kind === 'butterfly' ? state.forest.items.filter(i => i.kind === kind) : ground;
     const dmin = others.reduce((m, o) => Math.min(m, Math.hypot(o.x - p.x, (o.y - p.y) * 2)), 1e9);
     if (dmin > bestD) { bestD = dmin; best = p; }
@@ -293,7 +293,7 @@ function heroClick(e) {
   if (!placing || e.target.closest('.chips, .place-banner, .hello')) return false;
   const svg = $('.hero svg.scene'); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
   const it = placing.item;
-  it.x = clamp(loc.x, 60, 1140); it.y = it.kind === 'bird' ? clamp(loc.y, 30, 175) : it.kind === 'butterfly' ? clamp(loc.y, 90, 205) : clamp(loc.y, it.kind === 'house' ? 215 : 208, 294);
+  it.x = clamp(loc.x, 60, 1140); if (it.kind === 'bird') it.y = clamp(loc.y, 30, 175); else if (it.kind === 'butterfly') it.y = clamp(loc.y, 90, 205); else Object.assign(it, snapGround(it.x, loc.y));
   finishPlace(it, placing.p); return true;
 }
 ACT.forestItem = el => {
@@ -356,6 +356,6 @@ function sampleForest() {
   const trees = items.filter(i => i.kind === 'tree').slice(-22), birds = items.filter(i => i.kind === 'bird').slice(-6), flies = items.filter(i => i.kind === 'butterfly').slice(-6), homes = items.filter(i => i.kind === 'house').slice(-1);
   const seen = new Set(); const animals = items.filter(i => !['tree', 'house'].includes(i.kind) && !isFlyer(i)).reverse().filter(i => !seen.has(i.type) && seen.add(i.type));
   state.forest.items = []; for (const it of [...homes, ...trees, ...animals, ...birds, ...flies]) { Object.assign(it, autoSpot(it.kind)); state.forest.items.push(it); }
-  if (!homes.length) { const c = HOMES.cottage.colors[0]; const day = trees.length ? trees[Math.floor(trees.length / 2)].date : todayKey(); state.forest.items.unshift({ id: uid(), kind: 'house', type: 'cottage', color: c.c, colorLabel: c.label, date: day, n: 10, x: 1010, y: 236 }); }
-  state.forest.claims = claims; state.forest.tableV = 2;
+  if (!homes.length) { const c = HOMES.cottage.colors[0]; const day = trees.length ? trees[Math.floor(trees.length / 2)].date : todayKey(); state.forest.items.unshift({ id: uid(), kind: 'house', type: 'cottage', color: c.c, colorLabel: c.label, date: day, n: 10, x: 1010, y: f1(crest2(1010) + 14) }); }
+  state.forest.claims = claims; state.forest.tableV = 2; state.forest.terrainV = 1;
 }

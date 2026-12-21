@@ -41,10 +41,12 @@ PAGES.today = () => {
       <button class="btn primary" style="flex:1;justify-content:center;background:#5f8fcf" data-act="water" data-d="1">+ Pour a glass</button></div>
     </section>
     <section class="card span-4" style="display:flex;flex-direction:column;gap:14px">
-      <div class="card-head" style="margin:0"><div><h2>How do you feel?</h2><div class="card-sub">Saved to your journal</div></div><button class="icon-btn" data-act="nav" data-to="journal" style="margin-left:auto" title="Open journal">${icon('arrow')}</button></div>
-      <div class="moods">${MOODS.map((m, i) => `<button class="mood ${moodOf(todayKey()).mood === i ? 'sel' : ''}" data-act="mood" data-m="${i}">${faceSvg(i)}${m}</button>`).join('')}</div>
+      <div class="card-head" style="margin:0"><div><h2>How do you feel?</h2><div class="card-sub" id="moodSub">${moodSubText()}</div></div><button class="icon-btn" data-act="nav" data-to="journal" style="margin-left:auto" title="Open journal">${icon('arrow')}</button></div>
+      <div class="moods">${MOODS.map((m, i) => `<button class="mood ${moodNowSel() === i ? 'sel' : ''}" data-act="mood" data-m="${i}">${faceSvg(i)}${m}</button>`).join('')}</div>
+      <div id="moodCurve">${moodCurve()}</div>
       <div><div class="small muted" style="margin-bottom:8px">⚡ How's your energy?</div>
       <input type="range" min="0" max="100" value="${moodOf(todayKey()).energy ?? 50}" data-bind="energy" style="--p:${moodOf(todayKey()).energy ?? 50}%"></div>
+      ${moodExtras()}
     </section>
     <section class="card sleep span-4" id="sleepCard">
       <div class="card-head" style="margin-bottom:0"><div><h2>Sleep</h2></div><div class="right small" style="color:rgba(239,234,255,.7)" id="sleepNote">${sleepNote()}</div></div>
@@ -254,7 +256,42 @@ FORMS.addTask = f => { const t = f.t.value.trim(); if (!t) return; state.tasks.p
 
 /* ----- mood ----- */
 function moodOf(k) { return state.mood[k] || (state.mood[k] = { mood: null, energy: 50, good: ['', '', ''], mind: '' }); }
-ACT.mood = el => { const m = moodOf(route === 'journal' ? journalDay : todayKey()); const v = Number(el.dataset.m); m.mood = m.mood === v ? null : v; save(); checkTrophies(); render(); };
+ACT.mood = el => {
+  const k = route === 'journal' ? journalDay : todayKey(), m = moodOf(k), v = Number(el.dataset.m);
+  if (k !== todayKey()) { m.mood = m.mood === v ? null : v; save(); checkTrophies(); render(); return; }
+  // today: each tap is a check-in for this hour (tap the same face again in the same hour to undo)
+  const h = String(new Date().getHours()); m.hours = m.hours || {};
+  if (m.hours[h] === v) delete m.hours[h]; else m.hours[h] = v;
+  moodSettle(m); save(); checkTrophies(); render();
+};
+// the day's mood is the average of its hourly check-ins
+function moodSettle(m) {
+  const vals = Object.values(m.hours || {}); if (!vals.length) { if (m.hours) { m.mood = null; m.avg = null; } return; }
+  m.avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 100) / 100; m.mood = Math.round(m.avg);
+}
+function moodNowSel() { const m = moodOf(todayKey()); return m.hours && m.hours[new Date().getHours()] != null ? m.hours[new Date().getHours()] : (m.hours && Object.keys(m.hours).length ? null : m.mood); }
+function moodSubText() { const m = moodOf(todayKey()), n = Object.keys(m.hours || {}).length; return n ? `Today so far: ${MOODS[m.mood]} · ${n} check-in${n > 1 ? 's' : ''}` : 'Tap a face any time; each hour counts'; }
+function moodCurve() {
+  const m = moodOf(todayKey()), pts = Object.entries(m.hours || {}).map(([h, v]) => [Number(h), v]).sort((a, b) => a[0] - b[0]);
+  const W = 300, H = 74, L = 22, R = 20, T = 8, B = 16;
+  const h0 = Math.min(6, ...pts.map(p => p[0])), h1 = Math.max(23, ...pts.map(p => p[0])), nowH = new Date().getHours() + new Date().getMinutes() / 60;
+  const X = h => L + (h - h0) / (h1 - h0) * (W - L - R), Y = v => T + (4 - v) / 4 * (H - T - B);
+  let grid = '';
+  [0, 2, 4].forEach(v => { grid += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="mc-grid"/>${faceSvg(v).replace('<svg viewBox="0 0 40 40">', `<svg x="0" y="${Y(v) - 6}" width="12" height="12" viewBox="0 0 40 40">`)}`; });
+  [6, 9, 12, 15, 18, 21].filter(h => h >= h0 && h <= h1).forEach(h => { grid += `<text x="${X(h)}" y="${H - 3}" class="mc-ax">${h === 12 ? '12p' : h > 12 ? (h - 12) + 'p' : h + 'a'}</text>`; });
+  const now = `<line x1="${X(nowH).toFixed(1)}" x2="${X(nowH).toFixed(1)}" y1="${T - 4}" y2="${H - B}" class="mc-now"/>`;
+  if (!pts.length) return `<svg viewBox="0 0 ${W} ${H}" class="mood-curve">${grid}${now}<text x="${(L + W) / 2}" y="${H / 2}" class="mc-empty">Your first check-in starts today's curve</text></svg>`;
+  // smooth curve through the check-ins (Catmull-Rom turned into Bezier, clamped to the chart)
+  const P = pts.map(([h, v]) => [X(h), Y(v)]);
+  let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < P.length - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, clamp(p1[1] + (p2[1] - p0[1]) / 6, T, H - B)], c2 = [p2[0] - (p3[0] - p1[0]) / 6, clamp(p2[1] - (p3[1] - p1[1]) / 6, T, H - B)];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
+  const area = P.length > 1 ? `<path d="${d} L${P[P.length - 1][0].toFixed(1)} ${H - B} L${P[0][0].toFixed(1)} ${H - B}z" class="mc-area"/>` : '';
+  const avg = m.avg != null ? `<line x1="${L}" x2="${W - R}" y1="${Y(m.avg).toFixed(1)}" y2="${Y(m.avg).toFixed(1)}" class="mc-avg"/><text x="${W - R + 3}" y="${(Y(m.avg) + 3).toFixed(1)}" class="mc-avgt">avg</text>` : '';
+  const dots = pts.map(([h, v], i) => `<g class="mc-pt"><circle cx="${P[i][0].toFixed(1)}" cy="${P[i][1].toFixed(1)}" r="9" fill="transparent"/><circle cx="${P[i][0].toFixed(1)}" cy="${P[i][1].toFixed(1)}" r="4" class="mc-dot"/><title>${h > 12 ? h - 12 : h || 12}${h >= 12 ? 'pm' : 'am'}: ${MOODS[v]}</title></g>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="mood-curve">${grid}${avg}${now}${area}${P.length > 1 ? `<path d="${d}" class="mc-line"/>` : ''}${dots}</svg>`;
+}
 document.addEventListener('input', e => {
   const el = e.target; const b = el.dataset.bind; if (!b) return;
   if (el.type === 'range') el.style.setProperty('--p', el.value + '%');
@@ -414,7 +451,7 @@ function shelfHtml(compact) {
   const frame = `<div style="width:60px;height:74px;border-radius:4px;background:#f3e4cf;border:4px solid #c9a36a;display:grid;place-items:center;text-align:center;color:#6a3f2a;flex:none;cursor:pointer" data-act="nav" data-to="library" title="Reading goal"><div><div class="serif" style="font-size:24px;line-height:1">${booksDoneThisYear()}</div><div style="font-size:8px">of ${state.settings.bookGoal} in ${y}</div></div></div>`;
   const row1 = `<div class="shelf">${reading.slice(0, compact ? 2 : 6).map(b => `<div class="reading">${coverHtml(b)}<div class="meta">${esc(b.title)}<small>Page ${b.page || 0} of ${b.pages || '?'}</small></div></div>`).join('') || '<div class="small" style="opacity:.7;padding:20px 0">Add a book you are reading and it sits here.</div>'}
     <div style="flex:1"></div>${(compact ? want.slice(0, 5) : want).map(b => spineHtml(b)).join('')}${plantSvg}</div><div class="plank"></div>`;
-  const row2 = `<div class="shelf" style="min-height:${done.length ? 140 : 60}px">${(compact ? done.slice(-18) : done).map(b => spineHtml(b)).join('') || '<div class="small" style="opacity:.7;padding:16px 0">Finished books line up here.</div>'}<div style="flex:1"></div>${frame}${candleSvg}${catSvg}</div><div class="plank" style="margin-bottom:0"></div>`;
+  const row2 = `<div class="shelf" style="min-height:${done.length ? 140 : 60}px">${(compact ? done.slice(-18) : done).map(b => tiltBook(b)).join('') || '<div class="small" style="opacity:.7;padding:16px 0">Finished books line up here.</div>'}<div style="flex:1"></div>${frame}${candleSvg}${catSvg}</div><div class="plank" style="margin-bottom:0"></div>`;
   return row1 + row2;
 }
 ACT.book = el => bookModal(state.books.find(b => b.id === el.dataset.id));
@@ -483,3 +520,29 @@ function openQuickAdd(kind = 'task') {
     m.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); ok(); } });
   });
 }
+
+/* finished books: on hover the book turns on the shelf so its front cover shows (a real 3D turn) */
+function tiltBook(b) {
+  const hh = 120 + (hash(b.title) % 40), w = 24 + (hash(b.title + 'w') % 10), cw = Math.round(hh * .66), c = b.color || '#8a5a3a';
+  const face = b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<div class="tb-gen" style="background:linear-gradient(160deg, ${c}, ${shade(c, -18)});${lum(c) > .62 ? 'color:rgba(40,30,30,.8)' : ''}"><b>${esc(b.title)}</b><small>${esc(b.author || '')}</small></div>`;
+  return `<div class="tb" data-act="book" data-id="${b.id}" title="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}${b.finished ? ' · finished ' + esc(b.finished) : ''}" style="--w:${w}px;--h:${hh}px;--cw:${cw}px"><div class="tb-in">
+    <div class="spine" style="height:${hh}px;width:${w}px;background:${c}">${esc(b.title)}</div>
+    <div class="tb-cover" style="background:${c}">${face}</div></div></div>`;
+}
+
+/* 1.9: the rest of the mood card: what's affecting today, a one-line note, and the last 7 days */
+const MOOD_WHY = [['sleep', '😴', 'Sleep'], ['work', '💼', 'Work'], ['study', '📚', 'Study'], ['people', '👥', 'People'], ['family', '🏡', 'Family'], ['health', '🩺', 'Health'], ['move', '🏃', 'Exercise'], ['food', '🍽️', 'Food'], ['money', '💸', 'Money'], ['weather', '🌦️', 'Weather']];
+function moodExtras() {
+  const m = moodOf(todayKey()), why = m.why || [];
+  const chips = MOOD_WHY.map(([id, ic, name]) => `<button class="why-chip ${why.includes(id) ? 'on' : ''}" data-act="moodWhy" data-w="${id}" title="${name}"><span>${ic}</span>${name}</button>`).join('');
+  const week = [6, 5, 4, 3, 2, 1, 0].map(i => { const d = addDays(new Date(), -i), k = dk(d), mm = state.mood[k]; const v = mm && mm.mood != null ? mm.mood : null;
+    const tip = `${DOW[d.getDay()]}${v != null ? ': ' + MOODS[v] : ''}${mm && mm.line ? ' · ' + mm.line : ''}${mm && mm.why && mm.why.length ? ' · ' + mm.why.map(w => (MOOD_WHY.find(x => x[0] === w) || [])[2]).filter(Boolean).join(', ') : ''}`;
+    return `<div class="mw-day ${i === 0 ? 'today' : ''}" title="${esc(tip)}">${v != null ? faceSvg(v) : '<i class="mw-none"></i>'}<span>${DOW[d.getDay()][0]}</span></div>`; }).join('');
+  return `<div><div class="small muted" style="margin-bottom:7px">What's shaping today?</div><div class="why-chips">${chips}</div></div>
+    <input class="mood-line" maxlength="120" placeholder="One line about today…" value="${esc(m.line || '')}" data-bind="moodLine">
+    <div class="mood-week">${week}</div>`;
+}
+ACT.moodWhy = el => { const m = moodOf(todayKey()); const w = el.dataset.w; m.why = (m.why || []).includes(w) ? m.why.filter(x => x !== w) : [...(m.why || []), w]; save(); el.classList.toggle('on', m.why.includes(w)); };
+BINDS.moodLine = el => { moodOf(todayKey()).line = el.value.trim(); save(); };
+
+function lum(hex) { if (!/^#[0-9a-f]{6}$/i.test(hex)) return .4; const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; }

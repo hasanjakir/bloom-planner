@@ -42,6 +42,7 @@ function flowerSvg(x, y, hgt, kind, col, bloom, title, hid) {
 function pine(x, y, s, c) { return `<g><rect x="${x - 1.5 * s}" y="${y - 4 * s}" width="${3 * s}" height="${6 * s}" fill="#7a6250"/><path d="M${x} ${y - 30 * s} L${x + 9 * s} ${y - 14 * s} L${x + 5 * s} ${y - 14 * s} L${x + 11 * s} ${y - 3 * s} L${x - 11 * s} ${y - 3 * s} L${x - 5 * s} ${y - 14 * s} L${x - 9 * s} ${y - 14 * s}z" fill="${c}"/></g>`; }
 function cloud(x, y, s, o = .9) { return `<g opacity="${o}"><ellipse cx="${x}" cy="${y}" rx="${34 * s}" ry="${12 * s}" fill="#fff"/><circle cx="${x - 10 * s}" cy="${y - 8 * s}" r="${13 * s}" fill="#fff"/><circle cx="${x + 10 * s}" cy="${y - 12 * s}" r="${16 * s}" fill="#fff"/></g>`; }
 
+let SHADOW = { dx: .3, len: 1.2, op: .2 }; // set by heroScene from the sun's position
 function heroScene() {
   const now = new Date(); const W = 1200, H = 300; const r = rng(7); const habits = state.habits;
   const sun = sunNow(now), moon = moonNow(now), wx = wxNow(); const kind = wx ? wx.kind : 'clear';
@@ -69,14 +70,20 @@ function heroScene() {
   const fogFx = kind === 'fog' ? '<rect y="120" width="1200" height="180" fill="#eef0f3" opacity=".45"/><rect y="170" width="1200" height="130" fill="#f4f5f7" opacity=".35"/>' : '';
   const weatherFx = rainFx + fogFx + snowLayer(kind === 'snow');
   const hour = now.getHours();
-  // hills and trees
-  const g1 = sky.night ? '#3f5a63' : '#bcd9c2', g2 = sky.night ? '#36574a' : '#a9d199', g3 = sky.night ? '#2f4f3f' : '#93c585';
-  const lake = sky.night ? '#3a4f78' : '#dcedf1';
-  let trees = '';
-  const tr = rng(11);
-  for (let i = 0; i < 16; i++) { const x = tr() * W, y = 190 + tr() * 10; trees += pine(x, y, .45 + tr() * .3, sky.night ? '#2e4a3c' : (i % 3 ? '#6fa476' : '#5e9a6b')); }
+  // ---- the valley: mountains, far hill, lake, middle hill, front meadow (see terrain.js) ----
+  if (migrateTerrain()) save();
+  const N = sky.night, hz = low; // haze = the sky colour near the horizon (aerial perspective)
+  const tint = (c, t) => mix(c, hz, N ? t * .5 : t);
+  const lightSrc = sun.altDeg > -4 ? sun : moon.altDeg > 0 ? moon : null;
+  const lx = lightSrc ? skyXY(lightSrc.az, Math.max(lightSrc.altDeg, 0)).x : 600;
+  const lalt = lightSrc ? Math.max(lightSrc.altDeg, 1) : 30;
+  SHADOW = { dx: clamp((600 - lx) / 600, -1, 1), len: clamp(2.3 - lalt / 25, .9, 2.3), op: lightSrc === sun ? (grey ? .12 : .24) : .1 };
+  const litLeft = lx < 600;
+  // hill colours: each hill nearer is greener and darker at its foot
+  const hc = N ? ['#34524c', '#2c4a3c', '#22402c'] : [tint('#a6d27c', .3), tint('#9dcd6c', .08), '#79b45e'];
   const windowLit = sun.altDeg < 2;
-  const house = `<g transform="translate(1040 196)"><rect x="0" y="0" width="34" height="24" fill="#fbf1e6"/><path d="M-5 2 L17 -16 L39 2z" fill="#d4544c"/><rect x="13" y="10" width="8" height="14" fill="#9a6a48"/><rect x="4" y="6" width="6" height="6" fill="${windowLit ? '#ffd36e' : '#a9c6de'}"/><rect x="25" y="-14" width="5" height="10" fill="#b5463f"/>${windowLit ? '<circle cx="7" cy="9" r="14" fill="#ffd36e" opacity=".15"/>' : ''}</g>`;
+  const hx = 1040, hy = crest2(hx) + 12, hs = .78;
+  const house = `<g transform="translate(${hx} ${f1(hy)}) scale(${hs})"><ellipse cx="${17 + SHADOW.dx * 14}" cy="24" rx="${24 * SHADOW.len}" ry="3" fill="#1d3a26" opacity="${SHADOW.op}"/><rect x="0" y="0" width="34" height="24" fill="#fbf1e6"/><rect x="${litLeft ? 22 : 0}" y="0" width="12" height="24" fill="#000" opacity=".08"/><path d="M-5 2 L17 -16 L39 2z" fill="#d4544c"/><path d="M17 -16 L${litLeft ? 39 : -5} 2 L17 2z" fill="#000" opacity=".12"/><rect x="13" y="10" width="8" height="14" fill="#9a6a48"/><rect x="4" y="6" width="6" height="6" fill="${windowLit ? '#ffd36e' : '#a9c6de'}"/><rect x="25" y="-14" width="5" height="10" fill="#b5463f"/>${windowLit ? '<circle cx="7" cy="9" r="14" fill="#ffd36e" opacity=".15"/>' : ''}</g>`;
   // flowers: one per habit; bloomed when done
   let flowers = '';
   const n = habits.length; const fr = rng(3);
@@ -86,22 +93,50 @@ function heroScene() {
     const p = hpct(h);
     flowers += flowerSvg(x, y, hgt * (.55 + .45 * Math.max(p, .25)), i % 4, FLOWER_COLS[i % FLOWER_COLS.length], hdone(h) ? 1 : 0, `${h.name}: ${hdone(h) ? 'in bloom' : 'click to finish'}`, h.id);
   });
-  const fireflies = sky.night ? Array.from({ length: 14 }, () => `<circle class="twinkle" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${(r() * W).toFixed(0)}" cy="${(220 + r() * 70).toFixed(0)}" r="2" fill="#ffe98a"/>`).join('') : '';
-  const grass = Array.from({ length: 70 }, () => { const x = r() * W, y = 250 + r() * 50; return `<path d="M${x} ${y} l-2 -8 M${x} ${y} l2 -9 M${x} ${y} l5 -6" stroke="${sky.night ? '#406b4c' : '#7eb46f'}" stroke-width="1.2"/>`; }).join('');
+  const fireflies = N ? Array.from({ length: 14 }, () => `<circle class="twinkle" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${(r() * W).toFixed(0)}" cy="${(240 + r() * 55).toFixed(0)}" r="2" fill="#ffe98a"/>`).join('') : '';
+  // grass: fine on the middle hill, tall tufts on the front meadow
+  const tuft = (x, y, k, c) => `<path d="M${x.toFixed(0)} ${y.toFixed(0)} l${(-2 * k).toFixed(1)} ${(-8 * k).toFixed(1)} M${x.toFixed(0)} ${y.toFixed(0)} l${(1.5 * k).toFixed(1)} ${(-10 * k).toFixed(1)} M${x.toFixed(0)} ${y.toFixed(0)} l${(5 * k).toFixed(1)} ${(-6 * k).toFixed(1)}" stroke="${c}" stroke-width="${(.6 + k * .5).toFixed(1)}" stroke-linecap="round"/>`;
+  let grass2 = '', grass3 = '';
+  for (let i = 0; i < 40; i++) { const x = r() * W, y = crest2(x) + 6 + r() * 16; grass2 += tuft(x, y, .4, N ? '#365a45' : shade(hc[1], -12)); }
+  for (let i = 0; i < 90; i++) { const t = r(), x = r() * W, y = crest3(x) + 6 + t * t * (296 - crest3(x) - 6); grass3 += tuft(x, y, .5 + t * 1.05, N ? (t > .5 ? '#2f553b' : '#406b4c') : (t > .5 ? '#5f9a52' : '#7cb46a')); }
+  // forest items, grouped by the hill they stand on so nearer hills overlap them properly
   const fl = state.forest.items.slice().sort((a, b) => a.y - b.y);
-  const forestGround = fl.filter(i => !isFlyer(i)).map(forestItemSvg).join(''), forestBirds = fl.filter(i => isFlyer(i)).map(forestItemSvg).join('');
+  const ground = fl.filter(i => !isFlyer(i));
+  const on = b => ground.filter(i => bandOf(i.x, i.y) === b).map(forestItemSvg).join('');
+  const items1 = on(1), items2 = on(2), items3 = on(3);
+  const forestBirds = fl.filter(i => isFlyer(i)).map(forestItemSvg).join('');
+  const lake = N ? '#33476e' : mix(sky.mid, '#bfe0ea', .45);
+  const farland = `<g id="farland">${mountainsSvg(N, tint, litLeft, grey)}<rect x="0" y="118" width="${W}" height="${LAKE_TOP - 118}" fill="url(#haze)"/>
+    <path d="${crestPath(crest1, LAKE_TOP + 1)}" fill="url(#hill1)"/><path d="${crestPath(x => crest1(x), LAKE_TOP + 1).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .22}" stroke-width="1.5" fill="none"/>${shoreTrees(N, tint)}${items1}</g>`;
   return `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky.top}"/><stop offset=".6" stop-color="${sky.mid}"/><stop offset="1" stop-color="${sky.low}"/></linearGradient>
       <radialGradient id="sunGlow"><stop offset="0" stop-color="#fff2c2" stop-opacity=".9"/><stop offset="1" stop-color="#fff2c2" stop-opacity="0"/></radialGradient>
-      <linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g3}"/><stop offset="1" stop-color="${sky.night ? '#264233' : '#7db36f'}"/></linearGradient>
+      ${mountainDefs(N, tint, litLeft)}
+      <linearGradient id="hill1" gradientUnits="userSpaceOnUse" x1="0" y1="160" x2="0" y2="${LAKE_TOP}"><stop offset="0" stop-color="${shade(hc[0], 8)}"/><stop offset="1" stop-color="${shade(hc[0], -6)}"/></linearGradient>
+      <linearGradient id="hill2" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="262"><stop offset="0" stop-color="${shade(hc[1], 9)}"/><stop offset=".4" stop-color="${hc[1]}"/><stop offset="1" stop-color="${shade(hc[1], -12)}"/></linearGradient>
+      <linearGradient id="front" gradientUnits="userSpaceOnUse" x1="0" y1="238" x2="0" y2="300"><stop offset="0" stop-color="${shade(hc[2], 8)}"/><stop offset=".3" stop-color="${hc[2]}"/><stop offset="1" stop-color="${N ? '#1b3526' : '#5f9a52'}"/></linearGradient>
+      <linearGradient id="lakeG" gradientUnits="userSpaceOnUse" x1="0" y1="${LAKE_TOP}" x2="0" y2="${LAKE_BOT}"><stop offset="0" stop-color="${mix(lake, sky.top, .25)}"/><stop offset="1" stop-color="${shade(lake, -6)}"/></linearGradient>
+      <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hz}" stop-opacity="0"/><stop offset=".7" stop-color="${hz}" stop-opacity="${N ? .16 : .38}"/><stop offset="1" stop-color="${hz}" stop-opacity=".1"/></linearGradient>
+      <linearGradient id="rimL" x1="${litLeft ? 0 : 1}" y1="0" x2="${litLeft ? 1 : 0}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="${N ? .05 : .2}"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="ao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14301c" stop-opacity="${N ? .3 : .18}"/><stop offset="1" stop-color="#14301c" stop-opacity="0"/></linearGradient>
+      <radialGradient id="vign" cx=".5" cy=".35" r=".85"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${N ? .3 : .14}"/></radialGradient>
+      <clipPath id="lakeClip"><rect x="0" y="${LAKE_TOP}" width="${W}" height="${LAKE_BOT - LAKE_TOP}"/></clipPath>
     </defs>
     <rect width="${W}" height="${H}" fill="url(#sky)"/>${orb}${clouds}${balloon}${birds}
-    <path d="M0 175 Q 200 140 420 168 T 820 160 T 1200 158 V300 H0z" fill="${g1}"/>
-    <rect x="0" y="182" width="${W}" height="24" fill="${lake}" opacity=".9"/>
-    <path d="M300 190 h14 l-3 5 h-8z M310 190 v-10 l6 8z" fill="#fff" opacity="${sky.night ? .3 : .9}"/>
-    <path d="M0 205 Q 260 182 520 200 T 1200 196 V300 H0z" fill="${g2}"/>${trees}${state.forest.items.some(i => i.kind === 'house') ? '' : house}
-    <path d="M0 238 Q 300 214 640 232 T 1200 226 V300 H0z" fill="url(#front)"/>${grass}${forestGround}${flowers}${forestBirds}${fireflies}${weatherFx}
+    ${farland}
+    <rect x="0" y="${LAKE_TOP}" width="${W}" height="${LAKE_BOT - LAKE_TOP}" fill="url(#lakeG)"/>
+    <g clip-path="url(#lakeClip)"><use href="#farland" transform="matrix(1 0 0 -1 0 ${LAKE_TOP * 2})" opacity="${N ? .35 : .5}"/></g>
+    <rect x="0" y="${LAKE_TOP}" width="${W}" height="${LAKE_BOT - LAKE_TOP}" fill="${lake}" opacity=".35"/>
+    <g opacity="${N ? .25 : .55}" stroke="#fff" stroke-linecap="round">${Array.from({ length: 22 }, () => { const x = r() * W, y = LAKE_TOP + 3 + r() * 22; return `<path d="M${x.toFixed(0)} ${y.toFixed(1)} h${(8 + r() * 30).toFixed(0)}" stroke-width=".8"/>`; }).join('')}</g>
+    ${sun.altDeg > 0 && !grey ? `<ellipse cx="${skyXY(sun.az, sun.altDeg).x.toFixed(0)}" cy="${LAKE_TOP + 8}" rx="34" ry="4" fill="#fff6d8" opacity=".5"/>` : ''}
+    <path d="M300 ${LAKE_TOP + 6} h14 l-3 5 h-8z M310 ${LAKE_TOP + 6} v-10 l6 8z" fill="#fff" opacity="${N ? .3 : .9}"/>
+    <path d="${crestPath(crest2, H)}" fill="url(#hill2)"/><path d="${crestPath(crest2, H).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .28}" stroke-width="2" fill="none"/>
+    ${grass2}${state.forest.items.some(i => i.kind === 'house') ? '' : house}${items2}
+    <path d="${crestPath(crest3, H)}" fill="url(#ao)" transform="translate(0 -7)" opacity=".9"/>
+    <path d="${crestPath(crest3, H)}" fill="url(#front)"/><path d="${crestPath(crest3, H).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .3}" stroke-width="2.2" fill="none"/>
+    ${grass3}${items3}${flowers}${cottonGrass(N)}${forestBirds}${fireflies}${weatherFx}
+    <rect width="${W}" height="${H}" fill="url(#vign)" pointer-events="none"/>
   </svg>`;
 }
 
@@ -193,6 +228,7 @@ function coverHtml(b) {
   return `<div class="cover" data-act="book" data-id="${b.id}" style="background:linear-gradient(160deg, ${c}, ${shade(c, -18)})">${esc(b.title)}<div style="font-family:var(--sans);font-size:9px;margin-top:4px;opacity:.7">${esc(b.author || '')}</div>${art}</div>`;
 }
 function shade(hex, pct) {
+  if (/^#[0-9a-f]{3}$/i.test(hex)) hex = '#' + [...hex.slice(1)].map(ch => ch + ch).join('');
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   const f = v => clamp(Math.round(v + (pct / 100) * 255), 0, 255);
   return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join('');

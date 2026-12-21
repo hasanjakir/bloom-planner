@@ -926,3 +926,47 @@ html[data-theme=dark] .fl { color: #2b2027; }
 .sync-pill.error { background: #fbe3e3; color: #a33b3b; }
 .sync-pill.syncing { opacity: .75; }
 html[data-theme=dark] .sync-pill.error { background: #4a2a2e; color: #ffc9c9; }
+
+/* 1.9: finished books turn on the shelf to show their cover */
+.tb { position: relative; flex: none; width: var(--w); height: var(--h); perspective: 700px; cursor: pointer; transition: margin .45s cubic-bezier(.2, .8, .3, 1); z-index: 1; align-self: flex-end; }
+.tb-in { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 0 50%; transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
+.tb .spine { position: absolute; left: 0; bottom: 0; cursor: pointer; }
+.tb .spine:hover { transform: rotate(180deg); }
+.tb-cover { position: absolute; left: var(--w); bottom: 0; width: var(--cw); height: var(--h); transform-origin: 0 50%; transform: rotateY(90deg); border-radius: 0 4px 4px 0; overflow: hidden; box-shadow: inset 3px 0 0 rgba(0, 0, 0, .15); backface-visibility: hidden; }
+.tb-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tb-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .25), rgba(255, 255, 255, .12) 12%, transparent 30%, transparent 75%, rgba(0, 0, 0, .1)); }
+.tb-gen { width: 100%; height: 100%; padding: 8px; font-family: var(--serif); font-size: 12px; line-height: 1.15; color: rgba(255, 255, 255, .92); display: flex; flex-direction: column; gap: 4px; }
+.tb-gen small { font-family: var(--sans); font-size: 9px; opacity: .75; }
+@media (hover: hover) {
+  .tb:hover { margin-right: calc(var(--cw) * .62); z-index: 3; }
+  .tb:hover .tb-in { transform: translateZ(14px) rotateY(-52deg); }
+}
+@media (prefers-reduced-motion: reduce) { .tb, .tb-in { transition: none; } }
+/* 1.9: mood card extras */
+.why-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.why-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 8px 3px 6px; border-radius: 999px; background: var(--empty); color: var(--ink2, #7a6a70); border: 1px solid transparent; transition: background .15s, border-color .15s, transform .15s; }
+.why-chip span { font-size: 12px; filter: saturate(.6); }
+.why-chip:hover { transform: translateY(-1px); }
+.why-chip.on { background: rgba(255, 210, 140, .3); border-color: rgba(224, 164, 58, .55); color: var(--ink); }
+.why-chip.on span { filter: none; }
+.mood-line { width: 100%; font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--empty); color: var(--ink); }
+.mood-line:focus { outline: none; border-color: var(--rose); }
+.mood-week { display: flex; justify-content: space-between; margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--line); }
+.mw-day { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--ink3); flex: 1; }
+.mw-day svg { width: 22px; height: 22px; }
+.mw-day .mw-none { width: 18px; height: 18px; margin: 2px; border-radius: 50%; border: 1.5px dashed var(--line); display: block; }
+.mw-day.today span { color: var(--rose); font-weight: 700; }
+.sp-web-note { padding: 8px 12px; border-radius: 12px; background: var(--rose-soft); margin: 4px 0 10px; line-height: 1.4; }
+
+/* 1.9: hourly mood curve */
+.mood-curve { width: 100%; height: auto; display: block; overflow: visible; }
+.mood-curve .mc-grid { stroke: var(--line); stroke-width: 1; }
+.mood-curve .mc-ax { font-size: 8px; fill: var(--ink3); text-anchor: middle; font-family: var(--sans); }
+.mood-curve .mc-now { stroke: var(--ink3); stroke-width: 1; stroke-dasharray: 2 3; opacity: .6; }
+.mood-curve .mc-avg { stroke: #e0a43a; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .8; }
+.mood-curve .mc-area { fill: #e0a43a; opacity: .12; }
+.mood-curve .mc-line { fill: none; stroke: #e0a43a; stroke-width: 2; stroke-linecap: round; }
+.mood-curve .mc-dot { fill: #e0a43a; stroke: var(--card-solid); stroke-width: 2; }
+.mood-curve .mc-pt:hover .mc-dot { r: 5.5; }
+.mood-curve .mc-empty { font-size: 10px; fill: var(--ink3); text-anchor: middle; font-family: var(--sans); }
+.mood-curve .mc-avgt { font-size: 8px; fill: var(--ink3); font-family: var(--sans); }

@@ -4,7 +4,77 @@
    Without a connection the card keeps the old Spotify preview player. */
 
 const SP = { ok: false, checked: false, st: null, lists: null, err: '', at: 0, busy: false, dragVol: false, timer: null, tick: null };
-const spBridge = () => window.bloomAPI && window.bloomAPI.spotify;
+const spBridge = () => (window.bloomAPI && window.bloomAPI.spotify) || spWeb();
+/* On the web (iPhone, iPad, any browser) the page signs in itself with the same PKCE flow:
+   it goes to Spotify, Spotify sends you back here with a code, and the tokens stay in this browser only. */
+const SPW_KEY = 'bloom.spotify.web', SPW_CID = 'bloom.spotify.cid', SPW_PEND = 'bloom.spotify.pending';
+const SPW_SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
+const SPW_ALLOWED = [
+  ['GET', /^\/v1\/me$/], ['GET', /^\/v1\/me\/player(\/devices|\/currently-playing|\/queue)?(\?[\w=&%.-]*)?$/],
+  ['PUT', /^\/v1\/me\/player(\/(play|pause|seek|volume|shuffle|repeat))?(\?[\w=&%.:,-]*)?$/], ['POST', /^\/v1\/me\/player\/(next|previous)(\?[\w=&%.-]*)?$/],
+  ['GET', /^\/v1\/me\/playlists(\?[\w=&%.-]*)?$/],
+];
+const spwRedirect = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const spwB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const spwRand = n => spwB64(crypto.getRandomValues(new Uint8Array(n)));
+const spwLoad = () => { try { return JSON.parse(localStorage.getItem(SPW_KEY)); } catch { return null; } };
+const spwSave = a => { if (a) localStorage.setItem(SPW_KEY, JSON.stringify(a)); else localStorage.removeItem(SPW_KEY); };
+async function spwToken(params) {
+  const res = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error_description || json.error || `Spotify sign-in failed (${res.status})`);
+  return json;
+}
+async function spwAccess() {
+  const a = spwLoad(); if (!a) throw new Error('NOT_CONNECTED');
+  if (Date.now() < a.expires) return a.access;
+  const t = await spwToken({ grant_type: 'refresh_token', refresh_token: a.refresh, client_id: a.clientId });
+  const n = { ...a, access: t.access_token, refresh: t.refresh_token || a.refresh, expires: Date.now() + (t.expires_in - 60) * 1000 }; spwSave(n); return n.access;
+}
+// coming back from Spotify with ?code=…: swap it for tokens, then tidy the address bar
+async function spwFinishLogin() {
+  const q = new URLSearchParams(location.search); if (!q.has('code') && !q.has('error')) return null;
+  let pend = null; try { pend = JSON.parse(sessionStorage.getItem(SPW_PEND) || localStorage.getItem(SPW_PEND)); } catch { }
+  sessionStorage.removeItem(SPW_PEND); localStorage.removeItem(SPW_PEND);
+  history.replaceState(null, '', spwRedirect() + location.hash);
+  if (!pend || q.get('state') !== pend.state) return { ok: false, msg: 'This sign-in link is out of date. Try Connect again.' };
+  if (q.get('error')) return { ok: false, msg: 'Sign-in was cancelled.' };
+  try {
+    const t = await spwToken({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: pend.redirect, client_id: pend.clientId, code_verifier: pend.verifier });
+    spwSave({ clientId: pend.clientId, access: t.access_token, refresh: t.refresh_token, expires: Date.now() + (t.expires_in - 60) * 1000 });
+    return { ok: true };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+let SPW = null;
+function spWeb() {
+  if (!/^https?:$/.test(location.protocol)) return null; // the single-file copy opened from disk can't be sent back to
+  return SPW || (SPW = {
+    web: true,
+    status: async () => ({ connected: !!spwLoad(), clientId: (spwLoad() || {}).clientId || localStorage.getItem(SPW_CID) || '', redirect: spwRedirect() }),
+    login: async clientId => {
+      clientId = String(clientId || '').trim();
+      if (!/^[0-9a-f]{32}$/i.test(clientId)) throw new Error('That does not look like a Client ID. It is 32 letters and numbers.');
+      localStorage.setItem(SPW_CID, clientId);
+      const verifier = spwRand(48), stateTag = spwRand(16), redirect = spwRedirect();
+      const challenge = spwB64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+      const pend = JSON.stringify({ verifier, state: stateTag, clientId, redirect });
+      sessionStorage.setItem(SPW_PEND, pend); localStorage.setItem(SPW_PEND, pend); // a Home Screen app may come back in a fresh session
+      const q = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirect, code_challenge_method: 'S256', code_challenge: challenge, scope: SPW_SCOPES, state: stateTag });
+      location.href = 'https://accounts.spotify.com/authorize?' + q;
+      return new Promise(() => { }); // the page is leaving for Spotify
+    },
+    logout: async () => { spwSave(null); return true; },
+    api: async (method, p, body) => {
+      if (!SPW_ALLOWED.some(([m, re]) => m === method && re.test(p))) throw new Error('That Spotify request is not allowed');
+      const call = async tok => fetch('https://api.spotify.com' + p, { method, headers: { Authorization: 'Bearer ' + tok, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      let res = await call(await spwAccess());
+      if (res.status === 401) { const a = spwLoad(); if (a) { a.expires = 0; spwSave(a); } res = await call(await spwAccess()); }
+      const text = await res.text(); let json = null; try { json = text ? JSON.parse(text) : null; } catch { }
+      return { status: res.status, json };
+    },
+    openApp: () => { window.open('https://open.spotify.com', '_blank', 'noopener'); },
+  });
+}
 const embedSpotifyCard = spotifyCard;
 const SP_ICON = {
   play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
@@ -21,7 +91,8 @@ const mmss = ms => { const s = Math.max(0, Math.floor((ms || 0) / 1000)); return
 
 async function spInit() {
   const b = spBridge(); if (!b) { SP.checked = true; return; }
-  try { const s = await b.status(); SP.ok = s.connected; SP.redirect = s.redirect; } catch { SP.ok = false; }
+  if (b.web) { const r = await spwFinishLogin(); if (r) { if (r.ok) { state.spotify.mode = 'remote'; save(); toast('Spotify connected', 'Your Music card is now a remote for Spotify.', '🎉'); } else toast('Spotify did not connect', r.msg, '⚠️'); } }
+  try { const s = await b.status(); SP.ok = s.connected; SP.redirect = s.redirect; SP.cid = s.clientId; } catch { SP.ok = false; }
   SP.checked = true; if (SP.ok) { spStartPolling(); spLoadLists(); }
   const c = $('#spotifyCard'); if (c) c.outerHTML = spotifyCard();
 }
@@ -143,20 +214,22 @@ ACT.spSettings = () => modal(`<h2>Spotify</h2><p class="muted small" style="marg
   $('#spOut', m).onclick = async () => { await spBridge().logout(); SP.ok = false; SP.st = null; SP.lists = null; clearInterval(SP.timer); clearInterval(SP.tick); closeModal(); render(); toast('Spotify disconnected', 'You can connect again any time.', '🎵'); };
 });
 ACT.spConnect = () => {
+  const web = !!(spBridge() && spBridge().web);
   const redirect = SP.redirect || 'http://127.0.0.1:43821/callback';
   modal(`<h2>Connect Spotify</h2><p class="muted small" style="margin-top:-6px">One-time setup, about 2 minutes. Needs Spotify Premium. Spotify asks every app that controls playback to have its own free "developer app", so you'll make one just for Bloom.</p>
+    ${web ? '<div class="sp-web-note small">Already connected the desktop app? Open that same developer app, click <b>Edit</b>, add the address from step 3 as another Redirect URI, save, then paste the same Client ID in step 5.</div>' : ''}
     <ol class="sp-steps">
       <li>Open the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> and log in with your Spotify account. Accept the terms if it asks.</li>
       <li>Click <b>Create app</b>. Name: <i>Bloom Planner</i>. Description: anything, e.g. <i>My planner</i>.</li>
       <li>Under <b>Redirect URIs</b>, paste this and click Add:<div class="row" style="margin-top:6px"><input class="input" id="spRedir" value="${esc(redirect)}" readonly><button class="btn small" id="spCopy">Copy</button></div></li>
       <li>Tick <b>Web API</b>, agree to the terms and click <b>Save</b>.</li>
-      <li>On the app's page, copy the <b>Client ID</b> and paste it here:<input class="input" id="spCid" placeholder="32 letters and numbers" style="margin-top:6px"></li>
+      <li>On the app's page, copy the <b>Client ID</b> and paste it here:<input class="input" id="spCid" placeholder="32 letters and numbers" value="${esc(SP.cid || '')}" style="margin-top:6px"></li>
     </ol>
-    <div class="small faint">Clicking Connect opens Spotify in your browser to approve. Bloom keeps the sign-in encrypted on this computer and only uses it to show and control what's playing.</div>
+    <div class="small faint">${web ? 'Clicking Connect takes you to Spotify to approve, then brings you straight back. The sign-in stays in this browser only (each phone, tablet or browser connects once) and is only used to show and control what\'s playing.' : 'Clicking Connect opens Spotify in your browser to approve. Bloom keeps the sign-in encrypted on this computer and only uses it to show and control what\'s playing.'}</div>
     <div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="ok">Connect</button></div>`, m => {
     $('#spCopy', m).onclick = () => { navigator.clipboard.writeText(redirect).then(() => toast('Copied', redirect, '📋')); };
     $('#ok', m).onclick = async () => {
-      const id = val(m, '#spCid'); const btn = $('#ok', m); btn.disabled = true; btn.textContent = 'Waiting for Spotify…';
+      const id = val(m, '#spCid'); const btn = $('#ok', m); btn.disabled = true; btn.textContent = web ? 'Going to Spotify…' : 'Waiting for Spotify…';
       try { await spBridge().login(id); SP.ok = true; state.spotify.mode = 'remote'; save(); closeModal(); render(); spStartPolling(); spLoadLists(); toast('Spotify connected', 'Your Music card is now a remote for Spotify.', '🎉'); }
       catch (e) { btn.disabled = false; btn.textContent = 'Connect'; toast('Spotify did not connect', String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), '⚠️'); }
     };
