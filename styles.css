@@ -1074,3 +1074,5 @@ html[data-theme=dark] .sync-pill.error { background: #4a2a2e; color: #ffc9c9; }
 .balance-narrow > .row > svg { align-self: center; }
 .mm-fill { display: flex; flex-direction: column; }
 .mm-fill .mood-strip { flex: 1; height: auto; min-height: 72px; }
+/* 1.10.2: photos never stretch their frame; the frame keeps its slot and the photo fills it */
+.photo-frame > img { position: absolute; inset: 0; }
