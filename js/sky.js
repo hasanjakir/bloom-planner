@@ -65,7 +65,7 @@ function sunTimes(day = new Date()) {
 /* a time shown in the weather city's zone */
 const clock = d => { if (!d) return '–'; const tz = validTz(placeTz()); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...(tz ? { timeZone: tz } : {}) }).toLowerCase().replace(/\s/g, ' '); };
 /* sky x/y for an azimuth (radians from south, west positive) and altitude */
-function skyXY(az, altDeg) { const flipS = here().lat < 0 ? -1 : 1; const a = clamp(az * flipS / RAD, -115, 115); return { x: 600 + a / 115 * 540, y: 182 - clamp(altDeg, -10, 70) / 70 * 154 }; }
+function skyXY(az, altDeg) { const flipS = here().lat < 0 ? -1 : 1; const a = clamp(az * flipS / RAD, -115, 115); return { x: 600 + a / 115 * 540, y: altDeg > 0 ? 150 - 285 * Math.sqrt(Math.min(altDeg, 70) / 70) : 150 - Math.max(altDeg, -10) * 3 }; }
 
 /* sky colours blend with the sun's height */
 const SKY_KEYS = [

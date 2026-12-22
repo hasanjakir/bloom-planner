@@ -42,6 +42,7 @@ function flowerSvg(x, y, hgt, kind, col, bloom, title, hid) {
 function pine(x, y, s, c) { return `<g><rect x="${x - 1.5 * s}" y="${y - 4 * s}" width="${3 * s}" height="${6 * s}" fill="#7a6250"/><path d="M${x} ${y - 30 * s} L${x + 9 * s} ${y - 14 * s} L${x + 5 * s} ${y - 14 * s} L${x + 11 * s} ${y - 3 * s} L${x - 11 * s} ${y - 3 * s} L${x - 5 * s} ${y - 14 * s} L${x - 9 * s} ${y - 14 * s}z" fill="${c}"/></g>`; }
 function cloud(x, y, s, o = .9) { return `<g opacity="${o}"><ellipse cx="${x}" cy="${y}" rx="${34 * s}" ry="${12 * s}" fill="#fff"/><circle cx="${x - 10 * s}" cy="${y - 8 * s}" r="${13 * s}" fill="#fff"/><circle cx="${x + 10 * s}" cy="${y - 12 * s}" r="${16 * s}" fill="#fff"/></g>`; }
 
+const SKY_UP = 150; // extra sky above the old top edge, so the sun and moon stay in view for longer
 let SHADOW = { dx: .3, len: 1.2, op: .2 }; // set by heroScene from the sun's position
 function heroScene() {
   const now = new Date(); const W = 1200, H = 300; const r = rng(7); const habits = state.habits;
@@ -52,7 +53,7 @@ function heroScene() {
   const sky = { top, mid, low, night };
   let orb = '';
   // stars fade in after sunset
-  if (sun.altDeg < -3 && !grey) { const op = clamp((-sun.altDeg - 3) / 9, 0, 1); orb += Array.from({ length: 70 }, () => `<circle class="twinkle" style="animation-delay:${(r() * 3).toFixed(2)}s" cx="${(r() * W).toFixed(0)}" cy="${(r() * 175).toFixed(0)}" r="${(r() * 1.4 + .4).toFixed(1)}" fill="#fff" opacity="${op.toFixed(2)}"/>`).join(''); }
+  if (sun.altDeg < -3 && !grey) { const op = clamp((-sun.altDeg - 3) / 9, 0, 1); orb += Array.from({ length: 70 }, () => `<circle class="twinkle" style="animation-delay:${(r() * 3).toFixed(2)}s" cx="${(r() * W).toFixed(0)}" cy="${(-SKY_UP + r() * (175 + SKY_UP)).toFixed(0)}" r="${(r() * 1.4 + .4).toFixed(1)}" fill="#fff" opacity="${op.toFixed(2)}"/>`).join(''); }
   // the sun, where it really is in the sky right now
   if (sun.altDeg > -5) {
     const { x: sx, y: sy } = skyXY(sun.az, sun.altDeg); const low2 = sun.altDeg < 7; const col = low2 ? '#ffd39a' : '#fff4cf';
@@ -63,10 +64,10 @@ function heroScene() {
   if (moon.altDeg > -3) { const { x: mx, y: my } = skyXY(moon.az, moon.altDeg); orb += `<g opacity="${sun.altDeg > 0 ? .55 : grey ? .5 : 1}" data-tip="${phaseName(moon.phase)} · ${Math.round(moon.fraction * 100)}% lit">${moonSvg(mx, my, 18, moon.phase)}</g>`; }
   const ccol = night ? (grey ? '#4b4f63' : '#5a5f80') : kind === 'rain' || kind === 'storm' ? '#c3c8d2' : kind === 'overcast' || kind === 'snow' ? '#e4e7ec' : '#fff';
   const nClouds = { clear: 2, cloudy: 5, overcast: 9, rain: 9, storm: 9, snow: 8, fog: 4 }[kind] || 2; const cr = rng(31);
-  const clouds = Array.from({ length: nClouds }, (_, i) => `<g class="drift" style="animation-duration:${(90 + cr() * 90).toFixed(0)}s;animation-delay:${(-cr() * 120).toFixed(0)}s">${cloud(cr() * 1100, 30 + cr() * 90, .6 + cr() * (grey ? .9 : .5), night ? .5 : .85).replace(/#fff/g, ccol)}</g>`).join('');
-  const balloon = (night || grey || sun.altDeg < 3) ? '' : `<g transform="translate(860 40)"><g class="bob"><path d="M0 46 C-30 20 -26 -4 0 -4 C26 -4 30 20 0 46z" fill="#f19a7d"/><path d="M0 46 C-12 20 -10 -4 0 -4 C10 -4 12 20 0 46z" fill="#f8d36a"/><path d="M-22 14 h44" stroke="#fff" stroke-width="2" opacity=".5"/><rect x="-6" y="52" width="12" height="9" rx="2" fill="#9a6a48"/><path d="M-9 40 L-5 52 M9 40 L5 52" stroke="#9a6a48" stroke-width="1"/></g></g>`;
+  const clouds = Array.from({ length: nClouds }, (_, i) => `<g class="drift" style="animation-duration:${(90 + cr() * 90).toFixed(0)}s;animation-delay:${(-cr() * 120).toFixed(0)}s">${cloud(cr() * 1100, -110 + cr() * 190, .6 + cr() * (grey ? .9 : .5), night ? .5 : .85).replace(/#fff/g, ccol)}</g>`).join('');
+  const balloon = (night || grey || sun.altDeg < 3) ? '' : `<g transform="translate(860 -40)"><g class="bob"><path d="M0 46 C-30 20 -26 -4 0 -4 C26 -4 30 20 0 46z" fill="#f19a7d"/><path d="M0 46 C-12 20 -10 -4 0 -4 C10 -4 12 20 0 46z" fill="#f8d36a"/><path d="M-22 14 h44" stroke="#fff" stroke-width="2" opacity=".5"/><rect x="-6" y="52" width="12" height="9" rx="2" fill="#9a6a48"/><path d="M-9 40 L-5 52 M9 40 L5 52" stroke="#9a6a48" stroke-width="1"/></g></g>`;
   const birds = '';
-  const rainFx = kind === 'rain' || kind === 'storm' ? `<g class="rainfall">${Array.from({ length: 90 }, () => `<path d="M${(r() * 1260).toFixed(0)} ${(-r() * 300).toFixed(0)} l-6 16" stroke="${night ? '#9aa8c8' : '#7f93b5'}" stroke-width="1.3" opacity=".55" style="animation-duration:${(.7 + r() * .5).toFixed(2)}s;animation-delay:${(-r() * 2).toFixed(2)}s"/>`).join('')}</g>${kind === 'storm' ? '<rect class="flash" width="1200" height="300" fill="#fff"/>' : ''}` : '';
+  const rainFx = kind === 'rain' || kind === 'storm' ? `<g class="rainfall">${Array.from({ length: 90 }, () => `<path d="M${(r() * 1260).toFixed(0)} ${(-SKY_UP - r() * 300).toFixed(0)} l-6 16" stroke="${night ? '#9aa8c8' : '#7f93b5'}" stroke-width="1.3" opacity=".55" style="animation-duration:${(.7 + r() * .5).toFixed(2)}s;animation-delay:${(-r() * 2).toFixed(2)}s"/>`).join('')}</g>${kind === 'storm' ? `<rect class="flash" y="${-SKY_UP}" width="1200" height="${300 + SKY_UP}" fill="#fff"/>` : ''}` : '';
   const fogFx = kind === 'fog' ? '<rect y="120" width="1200" height="180" fill="#eef0f3" opacity=".45"/><rect y="170" width="1200" height="130" fill="#f4f5f7" opacity=".35"/>' : '';
   const weatherFx = rainFx + fogFx + snowLayer(kind === 'snow');
   const hour = now.getHours();
@@ -83,7 +84,11 @@ function heroScene() {
   const hc = N ? ['#34524c', '#2c4a3c', '#22402c'] : [tint('#a6d27c', .3), tint('#9dcd6c', .08), '#79b45e'];
   const windowLit = sun.altDeg < 2;
   const hx = 1040, hy = crest2(hx) + 12, hs = .78;
-  const house = `<g transform="translate(${hx} ${f1(hy)}) scale(${hs})"><ellipse cx="${17 + SHADOW.dx * 14}" cy="24" rx="${24 * SHADOW.len}" ry="3" fill="#1d3a26" opacity="${SHADOW.op}"/><rect x="0" y="0" width="34" height="24" fill="#fbf1e6"/><rect x="${litLeft ? 22 : 0}" y="0" width="12" height="24" fill="#000" opacity=".08"/><path d="M-5 2 L17 -16 L39 2z" fill="#d4544c"/><path d="M17 -16 L${litLeft ? 39 : -5} 2 L17 2z" fill="#000" opacity=".12"/><rect x="13" y="10" width="8" height="14" fill="#9a6a48"/><rect x="4" y="6" width="6" height="6" fill="${windowLit ? '#ffd36e' : '#a9c6de'}"/><rect x="25" y="-14" width="5" height="10" fill="#b5463f"/>${windowLit ? '<circle cx="7" cy="9" r="14" fill="#ffd36e" opacity=".15"/>' : ''}</g>`;
+  const home0 = { id: 'home0', kind: 'house', type: 'cottage', color: '#d4544c', x: hx, y: f1(hy) };
+  const mainHome = state.forest.items.find(i => i.kind === 'house') || home0; MAIN_HOME = mainHome.id;
+  const road = { [bandOf(mainHome.x, mainHome.y)]: roadSvg(mainHome, N) };
+  const house = mainHome === home0 ? houseSvg(home0, hx, hy, itemScale(hx, hy) * HOUSE_K) + lampSvg(home0) : '';
+  const _oldHouse = `<g transform="translate(${hx} ${f1(hy)}) scale(${hs})"><ellipse cx="${17 + SHADOW.dx * 14}" cy="24" rx="${24 * SHADOW.len}" ry="3" fill="#1d3a26" opacity="${SHADOW.op}"/><rect x="0" y="0" width="34" height="24" fill="#fbf1e6"/><rect x="${litLeft ? 22 : 0}" y="0" width="12" height="24" fill="#000" opacity=".08"/><path d="M-5 2 L17 -16 L39 2z" fill="#d4544c"/><path d="M17 -16 L${litLeft ? 39 : -5} 2 L17 2z" fill="#000" opacity=".12"/><rect x="13" y="10" width="8" height="14" fill="#9a6a48"/><rect x="4" y="6" width="6" height="6" fill="${windowLit ? '#ffd36e' : '#a9c6de'}"/><rect x="25" y="-14" width="5" height="10" fill="#b5463f"/>${windowLit ? '<circle cx="7" cy="9" r="14" fill="#ffd36e" opacity=".15"/>' : ''}</g>`;
   // flowers: one per habit; bloomed when done
   let flowers = '';
   const n = habits.length; const fr = rng(3);
@@ -107,8 +112,8 @@ function heroScene() {
   const forestBirds = fl.filter(i => isFlyer(i)).map(forestItemSvg).join('');
   const lake = N ? '#33476e' : mix(sky.mid, '#bfe0ea', .45);
   const farland = `<g id="farland">${mountainsSvg(N, tint, litLeft, grey)}<rect x="0" y="118" width="${W}" height="${LAKE_TOP - 118}" fill="url(#haze)"/>
-    <path d="${crestPath(crest1, LAKE_TOP + 1)}" fill="url(#hill1)"/><path d="${crestPath(x => crest1(x), LAKE_TOP + 1).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .22}" stroke-width="1.5" fill="none"/>${shoreTrees(N, tint)}${items1}</g>`;
-  return `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice">
+    <path d="${crestPath(crest1, LAKE_TOP + 1)}" fill="url(#hill1)"/>${road[1] || ''}<path d="${crestPath(x => crest1(x), LAKE_TOP + 1).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .22}" stroke-width="1.5" fill="none"/>${shoreTrees(N, tint)}${items1}</g>`;
+  return `<svg class="scene" viewBox="0 ${-SKY_UP} ${W} ${H + SKY_UP}" preserveAspectRatio="xMidYMax slice">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky.top}"/><stop offset=".6" stop-color="${sky.mid}"/><stop offset="1" stop-color="${sky.low}"/></linearGradient>
       <radialGradient id="sunGlow"><stop offset="0" stop-color="#fff2c2" stop-opacity=".9"/><stop offset="1" stop-color="#fff2c2" stop-opacity="0"/></radialGradient>
@@ -123,7 +128,7 @@ function heroScene() {
       <radialGradient id="vign" cx=".5" cy=".35" r=".85"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${N ? .3 : .14}"/></radialGradient>
       <clipPath id="lakeClip"><rect x="0" y="${LAKE_TOP}" width="${W}" height="${LAKE_BOT - LAKE_TOP}"/></clipPath>
     </defs>
-    <rect width="${W}" height="${H}" fill="url(#sky)"/>${orb}${clouds}${balloon}${birds}
+    <rect y="${-SKY_UP}" width="${W}" height="${H + SKY_UP}" fill="url(#sky)"/>${orb}${clouds}${balloon}${birds}
     ${farland}
     <rect x="0" y="${LAKE_TOP}" width="${W}" height="${LAKE_BOT - LAKE_TOP}" fill="url(#lakeG)"/>
     <g clip-path="url(#lakeClip)"><use href="#farland" transform="matrix(1 0 0 -1 0 ${LAKE_TOP * 2})" opacity="${N ? .35 : .5}"/></g>
@@ -132,11 +137,11 @@ function heroScene() {
     ${sun.altDeg > 0 && !grey ? `<ellipse cx="${skyXY(sun.az, sun.altDeg).x.toFixed(0)}" cy="${LAKE_TOP + 8}" rx="34" ry="4" fill="#fff6d8" opacity=".5"/>` : ''}
     <path d="M300 ${LAKE_TOP + 6} h14 l-3 5 h-8z M310 ${LAKE_TOP + 6} v-10 l6 8z" fill="#fff" opacity="${N ? .3 : .9}"/>
     <path d="${crestPath(crest2, H)}" fill="url(#hill2)"/><path d="${crestPath(crest2, H).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .28}" stroke-width="2" fill="none"/>
-    ${grass2}${state.forest.items.some(i => i.kind === 'house') ? '' : house}${items2}
+    ${road[2] || ''}${grass2}${state.forest.items.some(i => i.kind === 'house') ? '' : house}${items2}
     <path d="${crestPath(crest3, H)}" fill="url(#ao)" transform="translate(0 -7)" opacity=".9"/>
-    <path d="${crestPath(crest3, H)}" fill="url(#front)"/><path d="${crestPath(crest3, H).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .3}" stroke-width="2.2" fill="none"/>
+    <path d="${crestPath(crest3, H)}" fill="url(#front)"/>${road[3] || ''}<path d="${crestPath(crest3, H).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .3}" stroke-width="2.2" fill="none"/>
     ${grass3}${items3}${flowers}${cottonGrass(N)}${forestBirds}${fireflies}${weatherFx}
-    <rect width="${W}" height="${H}" fill="url(#vign)" pointer-events="none"/>
+    <rect y="${-SKY_UP}" width="${W}" height="${H + SKY_UP}" fill="url(#vign)" pointer-events="none"/>
   </svg>`;
 }
 

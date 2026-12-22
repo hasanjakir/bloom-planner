@@ -218,7 +218,7 @@ function houseSvg(it, x, y, s) {
 function forestItemSvg(it) {
   const tip = esc(itemLabel(it));
   if (isFlyer(it)) return `<g class="fitem flybird${it.kind === 'butterfly' ? ' bfly' : ''}" data-tip="${tip}" data-act="forestItem" data-id="${it.id}" data-h="${hash(it.id)}" data-x="${it.x}" data-y="${it.y}" transform="translate(${it.x} ${it.y}) scale(${it.flip ? -1 : 1} 1)"><g class="bob" style="animation-delay:${(hash(it.id) % 50) / -10}s;animation-duration:${4 + hash(it.id) % 3}s">${flyerSvg(it)}</g></g>`;
-  if (it.kind === 'house') return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}">${houseSvg(it, it.x, it.y, itemScale(it.x, it.y) * 1.25)}</g>`;
+  if (it.kind === 'house') return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}">${houseSvg(it, it.x, it.y, itemScale(it.x, it.y) * HOUSE_K)}</g>${it.id === MAIN_HOME ? lampSvg(it) : ''}`;
   const s = itemScale(it.x, it.y);
   if (it.kind === 'tree' || it.kind === 'special') return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}">${treeSvg(it, it.x, it.y, s)}</g>`;
   return `<g class="fitem" data-tip="${tip}" data-act="forestItem" data-id="${it.id}" transform="translate(${it.x} ${it.y}) scale(${s * (it.flip ? -1 : 1)} ${s})"><g class="graze" style="animation-delay:${(hash(it.id) % 40) / -10}s">${animalSvg(it)}</g></g>`;

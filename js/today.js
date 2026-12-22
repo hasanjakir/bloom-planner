@@ -83,6 +83,8 @@ PAGES.today = () => {
     </section>
     ${timePassingCard()}
 
+    ${typeof nookCard === "function" ? nookCard() : ""}
+
     <!-- 7. forest -->
     ${spanTo(forestCard(), 12)}
 
@@ -92,7 +94,7 @@ PAGES.today = () => {
 };
 PAGES.today_mount = () => {
   clockTick();
-  mountSleepDrag(); mountPhoto(); loadWeather(); startFlight();
+  mountSleepDrag(); mountPhoto(); loadWeather(); startFlight(); if (typeof watchNook === "function") watchNook();
   const hero = $('.hero'); if (hero) hero.addEventListener('click', e => { if (heroClick(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
 };
 
@@ -304,19 +306,25 @@ BINDS.energy = el => { moodOf(route === 'journal' ? journalDay : todayKey()).ene
 
 /* ----- day timeline ----- */
 function timelineHtml() {
-  const START = 6 * 60, END = 24 * 60; const pos = m => clamp((m - START) / (END - START) * 100, 0, 100);
+  let START = 6 * 60; const END = 24 * 60; const pos = m => clamp((m - START) / (END - START) * 100, 0, 100);
   const now = new Date(); const nm = now.getHours() * 60 + now.getMinutes();
+  const allDay = eventsOn(todayKey()).filter(e => e.allDay);
   const items = [...eventsOn(todayKey()).filter(e => !e.allDay).map(e => ({ t: e.start, title: e.title, sub: `${fmtTime(e.start)}${e.end ? ' – ' + fmtTime(e.end) : ''}`, color: e.color, id: e.id })),
   ...state.tasks.filter(t => t.date === todayKey() && t.time).map(t => ({ t: t.time, title: t.text, sub: fmtTime(t.time), task: t }))].sort((a, b) => t2m(a.t) - t2m(b.t));
+  const early = items.map(it => t2m(it.t)).filter(m => m < START); if (early.length) START = Math.floor(Math.min(...early) / 60) * 60; // start the line early enough for early events
   const rows = [0, 0, 0]; const tops = [44, 78, 112];
-  const evs = items.map(it => {
-    const left = pos(t2m(it.t)); let r = rows.findIndex(x => x <= left); if (r < 0) r = 0; rows[r] = left + 15;
-    return `<div class="ev" style="left:min(${left}%, calc(100% - 175px));top:${tops[r] - 12}px" ${it.id ? `data-act="editEvent" data-id="${it.id}" data-day="${todayKey()}"` : ''}>${it.task ? `<span class="dot" style="background:${it.task.done ? '#9fc39b' : '#e3a8ba'}"></span>` : `<span class="dot" style="background:${it.color || '#c8456f'}"></span>`}<div>${esc(it.title)}<small>${it.sub}</small></div></div>`;
-  }).join('');
-  const ticks = [9, 12, 15, 18, 21].map(h => `<div class="tick" style="left:${pos(h * 60)}%">${h === 12 ? 'Noon' : fmtTime(h + ':00')}</div>`).join('');
+  // lay events out on three rows; when all three are busy, the event joins the nearest card as "+N more" instead of hiding under it
+  const placed = [];
+  items.forEach(it => {
+    const left = pos(t2m(it.t)); const r = rows.findIndex(x => x <= left);
+    if (r >= 0) { rows[r] = left + 15; placed.push({ it, left, r, more: [] }); return; }
+    const host = placed.filter(p => p.left <= left).sort((x, y) => y.left - x.left)[0] || placed[placed.length - 1]; host.more.push(it);
+  });
+  const evs = placed.map(({ it, left, r, more }) => `<div class="ev" style="left:min(${left}%, calc(100% - 175px));top:${tops[r] - 12}px" ${it.id ? `data-act="editEvent" data-id="${it.id}" data-day="${todayKey()}"` : ''} ${more.length ? `data-tip="${esc(more.map(m => `${m.sub}: ${m.title}`).join(' · '))}"` : ''}>${it.task ? `<span class="dot" style="background:${it.task.done ? '#9fc39b' : '#e3a8ba'}"></span>` : `<span class="dot" style="background:${it.color || '#c8456f'}"></span>`}<div>${esc(it.title)}<small>${it.sub}${more.length ? ` · <b>+${more.length} more</b>` : ''}</small></div></div>`).join('');
+  const ticks = [...[3, 6].filter(h => h * 60 > START), 9, 12, 15, 18, 21].map(h => `<div class="tick" style="left:${pos(h * 60)}%">${h === 12 ? 'Noon' : fmtTime(h + ':00')}</div>`).join('');
   return `<div class="sky" style="background:linear-gradient(90deg,#f5cdb0 0%,#bcd6ee 18%,#a8cbec 50%,#f1b89d 70%,#9578b0 84%,#2c2a5c 100%)"></div>
     <svg viewBox="0 0 1200 60" preserveAspectRatio="none" style="position:absolute;left:0;right:0;bottom:0;height:46px;width:100%"><path d="M0 30 Q 150 10 330 26 T 700 22 T 1200 24 V60 H0z" fill="#9ccb8f" opacity=".85"/><path d="M0 42 Q 250 28 520 40 T 1200 36 V60 H0z" fill="#7fb571"/></svg>
-    <div class="head"><h2>Your day</h2><button class="chip" style="margin-left:auto" data-act="nav" data-to="calendar">Open day ${icon('plus', 'style="width:12px;height:12px"')}</button></div>
+    <div class="head"><h2>Your day</h2>${allDay.length ? `<div class="allday-row">${allDay.slice(0, 4).map(e => `<span class="allday-chip" style="--c:${e.color || '#c8456f'}" title="${esc(e.title)}${e.cal ? ' · ' + esc(e.cal) : ''}">${esc(e.title)}${e.span ? ` <small>${e.span.replace('/', ' of ')}</small>` : ''}</span>`).join('')}${allDay.length > 4 ? `<span class="allday-chip">+${allDay.length - 4}</span>` : ''}</div>` : ''}<button class="chip" style="margin-left:auto" data-act="nav" data-to="calendar">Open day ${icon('plus', 'style="width:12px;height:12px"')}</button></div>
     ${nm >= START ? `<div class="now" style="left:${pos(nm)}%"></div>` : ''}${evs || '<div class="ev" style="left:30%;top:56px;opacity:.85">Nothing scheduled. Add events in Calendar or a time to a must-do.</div>'}<div class="ticks">${ticks}</div>`;
 }
 

@@ -368,6 +368,7 @@ PAGES.settings = () => head('Settings', 'Make it yours', syncOn() ? 'Saved on th
   <section class="card span-6" style="display:flex;flex-direction:column;gap:12px"><h2>Forest</h2>
     <label class="field">Plant a tree when I finish at least this % of my daily habits<div class="row"><input type="range" min="50" max="100" step="5" value="${state.settings.forestGoal}" data-bind="forestGoal" style="--p:${(state.settings.forestGoal - 50) * 2}%"><b class="serif" style="font-size:22px;font-weight:400;width:56px" id="fgv">${state.settings.forestGoal}%</b></div></label>
     <label class="row small"><input type="checkbox" data-bind="seasons" ${state.settings.seasons !== false ? 'checked' : ''}> Seasons: snow falls on the meadow in winter</label>
+    <label class="row small"><input type="checkbox" data-bind="habitSound" ${state.settings.habitSound !== false ? 'checked' : ''}> A soft chime when you finish a habit</label>
     <div class="small faint">Streak rewards: 2 days a bird, 3 two birds, 4 a rabbit, 5 a deer, 6 three birds, 7 a fox and a flower bush, 8 a cow, 9 a zebra, 10 a giraffe, 11 two birds, 12 an elephant, 13 a tiger, 14 a lion and a golden tree, then it keeps going. Every 30 days: a rainbow tree.</div></section>
   <section class="card span-6" style="display:flex;flex-direction:column;gap:12px"><h2>Weather</h2>
     <form class="row" data-form="city"><input class="input" name="c" placeholder="Your city" value="${esc(state.wx.city || '')}"><button class="btn">Save</button></form>

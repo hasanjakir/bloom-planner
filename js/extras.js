@@ -337,5 +337,5 @@ BINDS.intent = el => { state.intent[todayKey()] = el.value; save(); };
 /* ================= snow in winter ================= */
 function snowLayer(force) {
   const m = new Date().getMonth(); if (!force && (state.settings.seasons === false || !(m === 11 || m <= 1))) return '';
-  const r = rng(5); return `<g class="snowfall">${Array.from({ length: 60 }, () => `<circle cx="${(r() * 1200).toFixed(0)}" cy="${(-10 - r() * 300).toFixed(0)}" r="${(1 + r() * 2.2).toFixed(1)}" fill="#fff" opacity="${(.6 + r() * .4).toFixed(2)}" style="animation-duration:${(8 + r() * 10).toFixed(1)}s;animation-delay:${(-r() * 18).toFixed(1)}s"/>`).join('')}</g>`;
+  const r = rng(5); return `<g class="snowfall">${Array.from({ length: 60 }, () => `<circle cx="${(r() * 1200).toFixed(0)}" cy="${(-10 - r() * 450).toFixed(0)}" r="${(1 + r() * 2.2).toFixed(1)}" fill="#fff" opacity="${(.6 + r() * .4).toFixed(2)}" style="animation-duration:${(8 + r() * 10).toFixed(1)}s;animation-delay:${(-r() * 18).toFixed(1)}s"/>`).join('')}</g>`;
 }
