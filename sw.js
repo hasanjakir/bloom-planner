@@ -1,5 +1,5 @@
 /* Bloom offline cache: the app opens without a connection; sync catches up when it is back. */
-const CACHE = 'bloom-1.14.0';
+const CACHE = 'bloom-1.14.1';
 const FILES = [
   './',
   'index.html',
@@ -7,6 +7,7 @@ const FILES = [
   'manifest.webmanifest',
   'icons/icon-180.png',
   'icons/icon-192.png',
+  'js/books2.js',
   'js/charts.js',
   'js/clock.js',
   'js/config.js',

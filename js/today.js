@@ -459,8 +459,8 @@ function shelfHtml(compact) {
   const want = state.books.filter(b => b.status === 'want');
   const y = new Date().getFullYear();
   const frame = `<div style="width:60px;height:74px;border-radius:4px;background:#f3e4cf;border:4px solid #c9a36a;display:grid;place-items:center;text-align:center;color:#6a3f2a;flex:none;cursor:pointer" data-act="nav" data-to="library" title="Reading goal"><div><div class="serif" style="font-size:24px;line-height:1">${booksDoneThisYear()}</div><div style="font-size:8px">of ${state.settings.bookGoal} in ${y}</div></div></div>`;
-  const row1 = `<div class="shelf">${reading.slice(0, compact ? 2 : 6).map(b => `<div class="reading">${coverHtml(b)}<div class="meta">${esc(b.title)}<small>Page ${b.page || 0} of ${b.pages || '?'}</small></div></div>`).join('') || '<div class="small" style="opacity:.7;padding:20px 0">Add a book you are reading and it sits here.</div>'}
-    <div style="flex:1"></div>${(compact ? want.slice(0, 5) : want).map(b => tiltBook(b)).join('')}${plantSvg}</div><div class="plank"></div>`;
+  const row1 = `<div class="shelf">${(compact ? reading.slice(-2) : reading).map(b => `<div class="reading">${coverHtml(b)}<div class="meta">${esc(b.title)}<small>Page ${b.page || 0} of ${b.pages || '?'}</small></div></div>`).join('') || '<div class="small" style="opacity:.7;padding:20px 0">Add a book you are reading and it sits here.</div>'}
+    <div style="flex:1"></div>${(compact ? want.slice(-6) : want).map(b => tiltBook(b)).join('')}${plantSvg}</div><div class="plank"></div>`;
   const row2 = `<div class="shelf" style="min-height:${done.length ? 140 : 60}px">${(compact ? done.slice(-18) : done).map(b => tiltBook(b)).join('') || '<div class="small" style="opacity:.7;padding:16px 0">Finished books line up here.</div>'}<div style="flex:1"></div>${frame}${candleSvg}${catSvg}</div><div class="plank" style="margin-bottom:0"></div>`;
   return row1 + row2;
 }
@@ -486,7 +486,7 @@ function bookModal(b) {
     const setColor = c => { if (!c) return; color = c; $$('#bcol button', m).forEach(y => y.classList.remove('sel')); };
     $('#bsForm', m).onsubmit = async e => { e.preventDefault(); e.stopPropagation(); const q = val(m, '#bq'); if (!q) return; const box = $('#bsRes', m); box.innerHTML = '<div class="small faint">Searching…</div>';
       const res = await searchBooks(q); if (!document.body.contains(box)) return;
-      box.innerHTML = res.length ? res.map((r, i) => `<button type="button" class="bs-item" data-i="${i}" title="${esc(r.title)}"><img src="${esc(r.thumb)}" alt=""><span>${esc(r.title)}</span><small>${esc(r.author)}${r.year ? ' · ' + r.year : ''}</small></button>`).join('') : '<div class="small faint">Nothing found (or no internet). Try fewer words, or add it by hand below.</div>';
+      box.innerHTML = res.length ? res.map((r, i) => `<button type="button" class="bs-item" data-i="${i}" title="${esc(r.title)}"><img src="${esc(r.thumb)}" alt=""><span>${esc(r.title)}</span><small>${esc(r.author)}${r.year ? ' · ' + r.year : ''}</small></button>`).join('') : `<div class="small faint">${typeof bookSearchNote === 'string' && bookSearchNote ? bookSearchNote : 'Nothing found. Try fewer words, the ISBN, or add it by hand below with your own cover photo.'}</div>`;
       $$('.bs-item', box).forEach(btn => btn.onclick = async () => { const r = res[Number(btn.dataset.i)]; $('#bt', m).value = r.title; $('#ba', m).value = r.author; if (r.pages) $('#bp', m).value = r.pages;
         $$('.bs-item', box).forEach(x => x.classList.toggle('on', x === btn)); cover = r.thumb; showCov(); cover = await coverToData(r.cover || r.thumb); showCov(); setColor(await avgColor(cover)); }); };
     $('#bUp', m).onchange = async e => { const f = e.target.files[0]; if (!f) return; cover = await readImage(f, 420); showCov(); setColor(await avgColor(cover)); };

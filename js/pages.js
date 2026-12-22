@@ -359,6 +359,7 @@ PAGES.settings = () => head('Settings', 'Make it yours', syncOn() ? 'Saved on th
     <label class="field">Your name<input class="input" data-bind="set" data-k="name" value="${esc(state.name)}"></label>
     <div class="row"><label class="field" style="flex:1">Currency symbol<input class="input" data-bind="set" data-k="currency" value="${esc(state.settings.currency)}"></label>
     <label class="field" style="flex:1">Books to read this year<input class="input" type="number" min="1" data-bind="set" data-k="bookGoal" value="${state.settings.bookGoal}"></label></div>
+    <label class="field">Google Books API key (optional, for more book covers)<input class="input" data-bind="booksKey" placeholder="Paste a key from Google Cloud, or leave empty" value="${esc(state.settings.booksKey || '')}" autocomplete="off"></label>
     <div class="row"><label class="field" style="flex:1">Glasses of water a day<input class="input" type="number" min="1" max="20" data-bind="set" data-k="waterGoal" value="${state.settings.waterGoal}"></label>
     <label class="field" style="flex:1">Hours of sleep goal<input class="input" type="number" min="4" max="12" step=".5" data-bind="set" data-k="sleepGoal" value="${state.settings.sleepGoal}"></label></div>
     <div class="row"><label class="field" style="flex:1">Birthday (for the Life bar)<input class="input" type="date" data-bind="set" data-k="birthday" value="${esc(state.settings.birthday || lifeBirth())}"></label>
