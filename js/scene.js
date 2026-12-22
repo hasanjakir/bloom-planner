@@ -61,7 +61,7 @@ function heroScene() {
     orb += `<g opacity="${grey ? .45 : 1}" data-tip="Sun · ${Math.round(sun.altDeg)}° above the horizon${here().known ? '' : ' (set your city for exact position)'}">${rays}<circle cx="${sx}" cy="${sy}" r="${low2 ? 80 : 60}" fill="url(#sunGlow)"/><circle cx="${sx}" cy="${sy}" r="${low2 ? 28 : 24}" fill="${col}"/></g>`;
   }
   // the moon with its real phase and position
-  if (moon.altDeg > -3) { const { x: mx, y: my } = skyXY(moon.az, moon.altDeg); orb += `<g opacity="${sun.altDeg > 0 ? .55 : grey ? .5 : 1}" data-tip="${phaseName(moon.phase)} · ${Math.round(moon.fraction * 100)}% lit">${moonSvg(mx, my, 18, moon.phase)}</g>`; }
+  if (moon.altDeg > -3) { const { x: mx, y: my } = moonXY(moon.az, moon.altDeg); orb += `<g opacity="${sun.altDeg > 0 ? .55 : grey ? .5 : 1}" data-tip="${phaseName(moon.phase)} · ${Math.round(moon.fraction * 100)}% lit">${moonSvg(mx, my, 18, moon.phase)}</g>`; }
   const ccol = night ? (grey ? '#4b4f63' : '#5a5f80') : kind === 'rain' || kind === 'storm' ? '#c3c8d2' : kind === 'overcast' || kind === 'snow' ? '#e4e7ec' : '#fff';
   const nClouds = { clear: 2, cloudy: 5, overcast: 9, rain: 9, storm: 9, snow: 8, fog: 4 }[kind] || 2; const cr = rng(31);
   const clouds = Array.from({ length: nClouds }, (_, i) => `<g class="drift" style="animation-duration:${(90 + cr() * 90).toFixed(0)}s;animation-delay:${(-cr() * 120).toFixed(0)}s">${cloud(cr() * 1100, -110 + cr() * 190, .6 + cr() * (grey ? .9 : .5), night ? .5 : .85).replace(/#fff/g, ccol)}</g>`).join('');
@@ -135,7 +135,7 @@ function heroScene() {
     <rect x="0" y="${LAKE_TOP}" width="${W}" height="${LAKE_BOT - LAKE_TOP}" fill="${lake}" opacity=".35"/>
     <g opacity="${N ? .25 : .55}" stroke="#fff" stroke-linecap="round">${Array.from({ length: 22 }, () => { const x = r() * W, y = LAKE_TOP + 3 + r() * 22; return `<path d="M${x.toFixed(0)} ${y.toFixed(1)} h${(8 + r() * 30).toFixed(0)}" stroke-width=".8"/>`; }).join('')}</g>
     ${sun.altDeg > 0 && !grey ? `<ellipse cx="${skyXY(sun.az, sun.altDeg).x.toFixed(0)}" cy="${LAKE_TOP + 8}" rx="34" ry="4" fill="#fff6d8" opacity=".5"/>` : ''}
-    <path d="M300 ${LAKE_TOP + 6} h14 l-3 5 h-8z M310 ${LAKE_TOP + 6} v-10 l6 8z" fill="#fff" opacity="${N ? .3 : .9}"/>
+    ${boatsSvg(N)}
     <path d="${crestPath(crest2, H)}" fill="url(#hill2)"/><path d="${crestPath(crest2, H).replace(/V\d+ H0z$/, '')}" stroke="#fff" stroke-opacity="${N ? .05 : .28}" stroke-width="2" fill="none"/>
     ${road[2] || ''}${grass2}${state.forest.items.some(i => i.kind === 'house') ? '' : house}${items2}
     <path d="${crestPath(crest3, H)}" fill="url(#ao)" transform="translate(0 -7)" opacity=".9"/>

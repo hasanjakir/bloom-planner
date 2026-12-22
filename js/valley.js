@@ -137,3 +137,54 @@ function roadSvg(it, N) {
   for (let k = 0; k < 4; k++) { const a = k * 6, z = Math.min(24, a + 7), w = w0 + (w1 - w0) * (k / 3); out += seg(a, z, w + 3, N ? '#3d4a3e' : '#b9a57c', .9) + seg(a, z, w, N ? '#56604f' : '#e6d6ae', 1); }
   return `<g pointer-events="none">${out}<path d="${d}" stroke="${N ? '#6b725f' : '#cdb98d'}" stroke-width="${f1(1.2 * s)}" stroke-dasharray="${f1(6 * s)} ${f1(9 * s)}" fill="none" opacity=".8"/></g>`;
 }
+
+/* ---------- 1.13: the moon sits lower and sets behind the right shoulder of the big mountain ---------- */
+function moonXY(az, altDeg) {
+  const b = skyXY(az, altDeg), flipS = here().lat < 0 ? -1 : 1, west = az * flipS > 0;
+  const y = altDeg > 0 ? 150 - 240 * Math.sqrt(Math.min(altDeg, 70) / 70) : 150 - Math.max(altDeg, -10) * 3;
+  const x = west && altDeg < 40 ? b.x + (1045 - b.x) * clamp((40 - altDeg) / 40, 0, 1) : b.x;
+  return { x, y };
+}
+
+/* ---------- 1.13: two wooden boats crossing the lake ---------- */
+function sailboatSvg(N) {
+  const wood = N ? '#5a3e2c' : '#9a6440', woodD = N ? '#3e2a1e' : '#6e4228', rail = N ? '#8a6a4e' : '#d8aa74';
+  const sail = N ? '#cfd2dc' : '#fffaf0', sailS = N ? '#a9aec0' : '#ebe0cc';
+  return `<defs><linearGradient id="bHull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(wood, 12)}"/><stop offset="1" stop-color="${woodD}"/></linearGradient>
+    <linearGradient id="bSail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${sailS}"/><stop offset=".55" stop-color="${sail}"/><stop offset="1" stop-color="${sailS}"/></linearGradient></defs>
+    <path d="M-34 -1 Q0 3 34 -1" stroke="#fff" stroke-width="1.4" fill="none" opacity="${N ? .2 : .55}"/>
+    <path d="M-30 0 L27 0 Q34 -2 37 -10 L-33 -10 Q-34 -4 -30 0Z" fill="url(#bHull)"/>
+    <path d="M-32 -6.5 H35.5 M-31 -3.4 H32" stroke="${woodD}" stroke-width=".8" opacity=".8"/>
+    ${[-22, -10, 2, 14, 26].map(x => `<path d="M${x} -10 v${x > 20 ? 8 : 10}" stroke="${woodD}" stroke-width=".5" opacity=".5"/>`).join('')}
+    <rect x="-33.5" y="-11.6" width="71" height="2.2" rx="1" fill="${rail}"/>
+    <path d="M-30 0 L27 0" stroke="#fff" stroke-width="1" opacity=".35"/>
+    <rect x="-1.2" y="-66" width="2.4" height="56" fill="${woodD}"/>
+    <path d="M2 -63 Q20 -40 27 -13 L2 -13Z" fill="url(#bSail)"/><path d="M2 -63 Q20 -40 27 -13" stroke="${sailS}" stroke-width=".8" fill="none"/>
+    ${[-50, -38, -26].map(y => `<path d="M2 ${y} L${f1(2 + (y + 63) * .52)} ${y + 2}" stroke="${sailS}" stroke-width=".6"/>`).join('')}
+    <path d="M2 -20 L${f1(2 + 43 * .55)} -18 L26 -13 L2 -13Z" fill="#c8456f" opacity=".85"/>
+    <path d="M-3 -58 L-25 -13 L-3 -13Z" fill="${sail}"/><path d="M-3 -58 L-25 -13" stroke="${sailS}" stroke-width=".8"/>
+    <rect x="-12" y="-15" width="20" height="4" fill="${shade(wood, 20)}"/>
+    <path class="bflag" d="M1 -66 l9 2.5 l-9 2.5z" fill="#f2a65a"/>
+    ${N ? '<circle cx="0" cy="-30" r="7" fill="#ffd77a" opacity=".25"/><circle cx="0" cy="-30" r="2" fill="#ffe7a0"/>' : ''}`;
+}
+function rowboatSvg(N) {
+  const paint = N ? '#2c4a5c' : '#3f7f9a', paintD = N ? '#1e3442' : '#2c5f78', rim = N ? '#8a6a4e' : '#d9b07a', wood = N ? '#5a4030' : '#a0704a';
+  return `<path d="M-30 -1 Q0 3 30 -1" stroke="#fff" stroke-width="1.4" fill="none" opacity="${N ? .2 : .55}"/>
+    <path d="M6 -12 L22 4" stroke="${wood}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M-27 0 L22 0 Q29 -1 31 -9 L-30 -9 Q-31 -3 -27 0Z" fill="${paint}"/>
+    <path d="M-29 -5.6 H30.5 M-28 -2.6 H26" stroke="${paintD}" stroke-width=".8"/>
+    <path d="M-27 0 L22 0" stroke="#fff" stroke-width="1.2" opacity=".4"/>
+    <rect x="-30.5" y="-10.6" width="62" height="2.2" rx="1" fill="${rim}"/>
+    <rect x="-6" y="-13" width="14" height="3" fill="${shade(rim, -15)}"/>
+    <g class="rower"><path d="M-2 -12 Q-1 -24 3 -26 Q8 -24 8 -12Z" fill="${N ? '#7a3a4a' : '#e2574c'}"/>
+      <circle cx="3" cy="-30" r="4.6" fill="#c68a5e"/><path d="M-2 -31 Q3 -38 8 -31z" fill="#f4d36a"/><path d="M-3.4 -31 h12.8" stroke="#d9b04a" stroke-width="1.2"/>
+      <path d="M5 -21 L-8 -16" stroke="#c68a5e" stroke-width="2.2" stroke-linecap="round"/></g>
+    <path class="oar" d="M-8 -16 L-20 4" stroke="${wood}" stroke-width="1.8" stroke-linecap="round"/><path class="oar" d="M-20 4 l-3 2 l2 -4z" fill="${wood}"/>`;
+}
+function boatsSvg(N) {
+  const t = Date.now() / 1000, d1 = 150, d2 = 190;
+  // the delay keeps each boat where it was when the scene redraws
+  return `<g pointer-events="none">
+    <g transform="translate(0 ${LAKE_TOP + 6})"><g class="boat-r" style="animation-duration:${d1}s;animation-delay:${-(t % d1).toFixed(1)}s"><g class="bob2" transform="scale(.62)">${sailboatSvg(N)}</g></g></g>
+    <g transform="translate(0 ${LAKE_TOP + 9})"><g class="boat-l" style="animation-duration:${d2}s;animation-delay:${-((t + 60) % d2).toFixed(1)}s"><g class="bob2" transform="scale(-.64 .64)">${rowboatSvg(N)}</g></g></g></g>`;
+}

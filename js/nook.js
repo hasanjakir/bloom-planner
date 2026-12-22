@@ -32,8 +32,8 @@ function nookTree(N) {
 }
 
 function nookBoy(N) {
-  const skin = '#c68a5e', skinD = '#a8704a', hair = '#2a201c', hood = N ? '#9a7440' : '#e0a13f', hoodD = N ? '#7a5a30' : '#c4862e';
-  const pant = N ? '#2a3350' : '#3f4d70', pantD = N ? '#222a42' : '#34405e', scarf = N ? '#7a3a4a' : '#c8456f';
+  const skin = '#c68a5e', skinD = '#a8704a', hair = '#2a201c', hood = N ? '#35577e' : '#4a86c8', hoodD = N ? '#28456a' : '#3a6ca8';
+  const pant = N ? '#2c2b33' : '#44434f', pantD = N ? '#232229' : '#383742', scarf = N ? '#7a3a4a' : '#c8456f';
   const anim = (attr, vals, dur) => `<animate attributeName="${attr}" dur="${dur}s" repeatCount="indefinite" values="${vals.join(';')}" calcMode="spline" keySplines="${vals.slice(1).map(() => '.45 0 .55 1').join(';')}"/>`;
   return `<g transform="translate(652 254) scale(1.35)">
     <ellipse cx="-22" cy="2" rx="52" ry="5" fill="#1d3a26" opacity="${N ? .35 : .22}"/>
@@ -102,7 +102,7 @@ function nookScene() {
   return `<svg class="nook-svg" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs><linearGradient id="nkSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset=".7" stop-color="${mid}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs>
     <rect width="1200" height="300" fill="url(#nkSky)"/>${stars}${wind}${hills}${ground}
-    ${nookTree(N)}${lantern}${nookBoy(N)}${falling}${grass}
+    ${nookTree(N)}${lantern}${nookBoy(N)}${nookCat(N)}${falling}${grass}
   </svg>`;
 }
 
@@ -118,4 +118,25 @@ function watchNook() {
   const el = $('#nookCard'); if (!el || !('IntersectionObserver' in window)) return;
   nookObs?.disconnect(); nookObs = new IntersectionObserver(es => es.forEach(e => { e.target.classList.toggle('still', !e.isIntersecting); const s = e.target.querySelector('svg'); if (s && s.pauseAnimations) e.isIntersecting ? s.unpauseAnimations() : s.pauseAnimations(); }));
   nookObs.observe(el);
+}
+
+/* 1.13: an orange cat strolling back and forth beside the boy */
+function nookCat(N) {
+  const fur = N ? '#b8682e' : '#f0913a', furD = N ? '#8a4a1e' : '#cf6a22', furL = N ? '#d8a070' : '#ffd2a0';
+  const leg = (x, cls) => `<g transform="translate(${x} -9)"><path class="${cls}" d="M0 0 L0 8.6" stroke="${fur}" stroke-width="3.4" stroke-linecap="round"/></g>`;
+  return `<g transform="translate(548 259) scale(1.25)"><g class="nk-cat"><g class="nk-catb">
+    <ellipse cx="0" cy="1" rx="17" ry="2.6" fill="#1d3a26" opacity="${N ? .3 : .18}"/>
+    ${leg(7, 'nk-l2')}${leg(-9, 'nk-l1')}
+    <path stroke="${fur}" stroke-width="3.8" fill="none" stroke-linecap="round"><animate attributeName="d" dur="2.4s" repeatCount="indefinite" values="M13 -14 C22 -15 25 -26 21 -33;M13 -14 C23 -17 28 -26 27 -33;M13 -14 C22 -15 25 -26 21 -33" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></path>
+    <ellipse cx="0" cy="-13" rx="15" ry="7.5" fill="${fur}"/><ellipse cx="-1" cy="-9.5" rx="10" ry="3.6" fill="${furL}" opacity=".85"/>
+    <path d="M-4 -20 q2 4 0 7 M2 -20.5 q2 4 0 7 M8 -19.5 q2 3.6 0 6.5" stroke="${furD}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    ${leg(10, 'nk-l1')}${leg(-6, 'nk-l2')}
+    <g class="nk-cath">
+      <path d="M-21 -23 L-20 -31 L-15 -25z M-14 -25 L-11 -31 L-9.5 -23z" fill="${fur}"/><path d="M-19.6 -24.5 L-19.4 -28.5 L-17 -25.3z" fill="#f2a0a8"/>
+      <circle cx="-16" cy="-19.5" r="7" fill="${fur}"/>
+      <path d="M-17 -26 q1 2 0 3.5 M-14 -26 q1 2 0 3.5" stroke="${furD}" stroke-width="1.2" fill="none"/>
+      <ellipse cx="-20.5" cy="-16.5" rx="3.4" ry="2.6" fill="${furL}"/><circle cx="-23.2" cy="-17.6" r="1" fill="#e07a8a"/>
+      <ellipse cx="-19" cy="-20.5" rx="1.1" ry="1.5" fill="#2a3a20"/><circle cx="-19.3" cy="-21" r=".35" fill="#fff"/>
+      <path d="M-22 -16.5 l-6 -1 M-22 -15.8 l-5.6 1" stroke="#fff" stroke-width=".5" opacity=".8"/>
+    </g></g></g></g>`;
 }
