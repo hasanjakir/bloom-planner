@@ -91,7 +91,7 @@ function moonSvg(cx, cy, r, phase) {
 }
 
 /* ---------- theme: light, dark, auto (dark from sunset to sunrise) ---------- */
-function isDarkNow() { const m = state.settings.theme || 'light'; if (m === 'dark') return true; if (m === 'light') return false; return sunNow().altDeg < -0.833; }
+function isDarkNow() { const m = state.settings.theme || 'auto'; if (m === 'dark') return true; if (m === 'light') return false; return sunNow().altDeg < -0.833; }
 function applyTheme() { document.documentElement.dataset.theme = isDarkNow() ? 'dark' : 'light'; document.documentElement.dataset.font = state.settings.font || 'soft'; }
 setInterval(() => { const before = document.documentElement.dataset.theme; applyTheme(); if (before !== document.documentElement.dataset.theme && route !== 'today') render(); }, 60 * 1000);
 ACT.theme = el => { state.settings.theme = el.dataset.v; save(); applyTheme(); render(); };
@@ -104,7 +104,7 @@ const FONTS = [
 ];
 ACT.font = el => { state.settings.font = el.dataset.v; save(); applyTheme(); render(); };
 function themeSwitch(compact) {
-  const m = state.settings.theme || 'light';
+  const m = state.settings.theme || 'auto';
   return `<div class="seg${compact ? ' compact' : ''}">${[['light', '☀️', 'Light'], ['dark', '🌙', 'Dark'], ['auto', '🌗', 'Auto']].map(([v, e, l]) => `<button class="${m === v ? 'on' : ''}" data-act="theme" data-v="${v}" title="${l} mode">${e} ${l}</button>`).join('')}</div>`;
 }
 

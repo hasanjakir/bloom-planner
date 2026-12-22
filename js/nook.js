@@ -99,10 +99,10 @@ function nookScene() {
   const falling = Array.from({ length: 9 }, (_, i) => { const x = 520 + r() * 380, y = 80 + r() * 90; return `<g transform="translate(${f1(x)} ${f1(y)})"><path class="nk-fall" d="${NOOK_LEAF}" fill="${N ? mix(nookPick(r), '#1b2340', .5) : nookPick(r)}" style="animation-duration:${(6 + r() * 5).toFixed(1)}s;animation-delay:${(-r() * 10).toFixed(1)}s"/></g>`; }).join('');
   const wind = [0, 1, 2, 3].map(i => `<path class="nk-wind" style="animation-delay:${-i * 1.7}s" d="M${120 + i * 260} ${60 + i * 34} q60 -14 120 0 t120 0" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="${N ? .12 : .4}"/>`).join('');
   const lantern = N ? `<g transform="translate(500 254)"><circle r="40" cy="-10" fill="#ffd77a" opacity=".16" class="lampglow"/><rect x="-6" y="-18" width="12" height="16" rx="3" fill="#ffe39a" stroke="#4a3a30" stroke-width="1.5"/><path d="M-4 -18 q4 -7 8 0" stroke="#4a3a30" stroke-width="1.5" fill="none"/><rect x="-7" y="-3" width="14" height="3" fill="#4a3a30"/></g>` : '';
-  return `<svg class="nook-svg" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  return `<svg class="nook-svg" viewBox="0 0 1200 300" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
     <defs><linearGradient id="nkSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset=".7" stop-color="${mid}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs>
     <rect width="1200" height="300" fill="url(#nkSky)"/>${stars}${wind}${hills}${ground}
-    ${nookTree(N)}${lantern}${nookBoy(N)}${nookCat(N)}${falling}${grass}
+    <g transform="translate(220 0)">${nookTree(N)}${lantern}${nookBoy(N)}${falling}</g>${nookCats(N)}${grass}
   </svg>`;
 }
 
@@ -120,23 +120,36 @@ function watchNook() {
   nookObs.observe(el);
 }
 
-/* 1.13: an orange cat strolling back and forth beside the boy */
-function nookCat(N) {
-  const fur = N ? '#b8682e' : '#f0913a', furD = N ? '#8a4a1e' : '#cf6a22', furL = N ? '#d8a070' : '#ffd2a0';
+/* 1.15: two cats beside the boy. They wander over to each other and bat a ball of yarn about,
+   then a butterfly drifts past and they chase it, then they amble back. One 40-second loop. */
+function kittySvg(N, fur, furD, furL, eye) {
   const leg = (x, cls) => `<g transform="translate(${x} -9)"><path class="${cls}" d="M0 0 L0 8.6" stroke="${fur}" stroke-width="3.4" stroke-linecap="round"/></g>`;
-  return `<g transform="translate(548 259) scale(1.25)"><g class="nk-cat"><g class="nk-catb">
-    <ellipse cx="0" cy="1" rx="17" ry="2.6" fill="#1d3a26" opacity="${N ? .3 : .18}"/>
+  return `<g class="nk-catb"><ellipse cx="0" cy="1" rx="17" ry="2.6" fill="#1d3a26" opacity="${N ? .3 : .18}"/>
     ${leg(7, 'nk-l2')}${leg(-9, 'nk-l1')}
     <path stroke="${fur}" stroke-width="3.8" fill="none" stroke-linecap="round"><animate attributeName="d" dur="2.4s" repeatCount="indefinite" values="M13 -14 C22 -15 25 -26 21 -33;M13 -14 C23 -17 28 -26 27 -33;M13 -14 C22 -15 25 -26 21 -33" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></path>
     <ellipse cx="0" cy="-13" rx="15" ry="7.5" fill="${fur}"/><ellipse cx="-1" cy="-9.5" rx="10" ry="3.6" fill="${furL}" opacity=".85"/>
-    <path d="M-4 -20 q2 4 0 7 M2 -20.5 q2 4 0 7 M8 -19.5 q2 3.6 0 6.5" stroke="${furD}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    ${leg(10, 'nk-l1')}${leg(-6, 'nk-l2')}
+    ${furD ? `<path d="M-4 -20 q2 4 0 7 M2 -20.5 q2 4 0 7 M8 -19.5 q2 3.6 0 6.5" stroke="${furD}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` : ''}
+    ${leg(10, 'nk-l1')}${leg(-6, 'nk-bat')}
     <g class="nk-cath">
       <path d="M-21 -23 L-20 -31 L-15 -25z M-14 -25 L-11 -31 L-9.5 -23z" fill="${fur}"/><path d="M-19.6 -24.5 L-19.4 -28.5 L-17 -25.3z" fill="#f2a0a8"/>
       <circle cx="-16" cy="-19.5" r="7" fill="${fur}"/>
-      <path d="M-17 -26 q1 2 0 3.5 M-14 -26 q1 2 0 3.5" stroke="${furD}" stroke-width="1.2" fill="none"/>
+      ${furD ? `<path d="M-17 -26 q1 2 0 3.5 M-14 -26 q1 2 0 3.5" stroke="${furD}" stroke-width="1.2" fill="none"/>` : ''}
       <ellipse cx="-20.5" cy="-16.5" rx="3.4" ry="2.6" fill="${furL}"/><circle cx="-23.2" cy="-17.6" r="1" fill="#e07a8a"/>
-      <ellipse cx="-19" cy="-20.5" rx="1.1" ry="1.5" fill="#2a3a20"/><circle cx="-19.3" cy="-21" r=".35" fill="#fff"/>
-      <path d="M-22 -16.5 l-6 -1 M-22 -15.8 l-5.6 1" stroke="#fff" stroke-width=".5" opacity=".8"/>
-    </g></g></g></g>`;
+      <ellipse cx="-19" cy="-20.5" rx="1.1" ry="1.5" fill="${eye}"/><circle cx="-19.3" cy="-21" r=".35" fill="#fff"/>
+      <path d="M-22 -16.5 l-6 -1 M-22 -15.8 l-5.6 1" stroke="${furD ? '#fff' : '#b9b2aa'}" stroke-width=".5" opacity=".8"/>
+    </g></g>`;
+}
+function tinyFly(c1, c2) {
+  const w = `<path d="M0 0 C-3 -6 -9 -6 -8 -1 C-8 2 -3 2 0 0z" fill="${c1}"/><path d="M0 0 C-3 3 -6 6 -3 6 C-1 6 0 3 0 0z" fill="${c2}"/>`;
+  return `<g class="nk-flap">${w}</g><g class="nk-flap" style="animation-direction:alternate-reverse"><g transform="scale(-1 1)">${w}</g></g><ellipse rx=".8" ry="3" fill="#3a2e36"/>`;
+}
+function nookCats(N) {
+  const orange = kittySvg(N, N ? '#b8682e' : '#f0913a', N ? '#8a4a1e' : '#cf6a22', N ? '#d8a070' : '#ffd2a0', '#2a3a20');
+  const white = kittySvg(N, N ? '#c9c6cf' : '#fbfaf7', '', N ? '#e8e4ea' : '#ffffff', '#3a6a9a');
+  const yarn = `<g transform="translate(571 255)"><g class="nk-yarn"><circle r="8" fill="${N ? '#a04a6a' : '#e8607e'}"/><path d="M-5 -3 q5 -4 10 0 M-6 1 q6 -4 12 1 M-4 4 q4 -3 8 0 M-2 -6 q-3 6 0 12" stroke="${N ? '#c87a9a' : '#ffb0c2'}" stroke-width="1" fill="none"/><path d="M5 4 q8 4 14 1" stroke="${N ? '#a04a6a' : '#e8607e'}" stroke-width="1" fill="none"/></g></g>`;
+  return `<g pointer-events="none">
+    <g transform="translate(740 259)"><g class="nk-catO"><g transform="scale(1.25)">${orange}</g></g></g>
+    <g transform="translate(380 260)"><g class="nk-catW"><g transform="scale(1.05)">${white}</g></g></g>
+    ${yarn}<g transform="translate(620 212)"><g class="nk-fly1"><g transform="scale(2.4)">${tinyFly(N ? '#c9a24a' : '#f6c34f', N ? '#a8853a' : '#f2a65a')}</g></g></g>
+    <g transform="translate(140 150)"><g class="nk-fly2"><g transform="scale(2.2)">${tinyFly(N ? '#8a84b8' : '#a99be8', N ? '#6f6aa0' : '#8f86d6')}</g></g></g></g>`;
 }

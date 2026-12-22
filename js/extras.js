@@ -47,7 +47,7 @@ async function loadWeather(force) {
   const w = state.wx; if (w.lat == null) return;
   if (!force && w.data && w.data.hourly && Date.now() - w.at < 30 * 60e3) return;
   try {
-    const u = `https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=4&temperature_unit=${w.units || 'fahrenheit'}&wind_speed_unit=${w.units === 'celsius' ? 'kmh' : 'mph'}`;
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=4&temperature_unit=${w.units || 'celsius'}&wind_speed_unit=${w.units === 'fahrenheit' ? 'mph' : 'kmh'}`;
     const r = await fetch(u); if (!r.ok) throw 0; w.data = await r.json(); w.at = Date.now(); w.err = false; if (w.data.timezone && w.data.timezone !== 'GMT') w.tz = w.data.timezone; save();
   } catch { w.err = true; }
   if (route === 'today' && !$('#overlay')) { const c = $('#wxCard'); if (c) c.outerHTML = weatherCard(c.classList.contains('wide')); const ck = $('#clockCard'); if (ck) ck.outerHTML = clockCard(); const ch = $('#wxChip'); if (ch) ch.outerHTML = weatherChip(); }
@@ -55,7 +55,7 @@ async function loadWeather(force) {
 function nowIcon(code) { let [desc, ic] = wmo(code); if (code <= 2 && typeof sunNow === 'function' && sunNow().altDeg < -0.833) ic = code === 0 ? '🌙' : '☁️'; return [desc, ic]; }
 function weatherChip() { const d = state.wx.data; if (!d) return '<span id="wxChip"></span>'; const [desc, ic] = nowIcon(d.current.weather_code); return `<span class="chip" id="wxChip" title="${esc(desc)} in ${esc(state.wx.place)}">${ic} ${Math.round(d.current.temperature_2m)}°</span>`; }
 function weatherCard(wide) {
-  const w = state.wx; const W = wide ? ' wide' : ''; const d = w.data; const u = w.units === 'celsius' ? '°C' : '°F';
+  const w = state.wx; const W = wide ? ' wide' : ''; const d = w.data; const u = w.units === 'fahrenheit' ? '°F' : '°C';
   if (w.lat == null) return `<section class="card${W}" id="wxCard"><div class="card-head"><div><h2>Weather</h2><div class="card-sub">Free forecast from Open-Meteo, no account needed</div></div></div>
     <form class="row" data-form="city"><input class="input" name="c" placeholder="Your city, e.g. New York"><button class="btn primary">Set</button></form></section>`;
   if (!d) return `<section class="card${W}" id="wxCard"><div class="card-head"><div><h2>Weather</h2><div class="card-sub">${esc(w.place)}</div></div></div><div class="empty">${w.err ? 'Could not reach the weather service. It retries every 30 minutes.' : 'Loading…'}</div></section>`;

@@ -307,7 +307,7 @@ BINDS.energy = el => { moodOf(route === 'journal' ? journalDay : todayKey()).ene
 /* ----- day timeline ----- */
 function timelineHtml() {
   let START = 6 * 60; const END = 24 * 60; const pos = m => clamp((m - START) / (END - START) * 100, 0, 100);
-  const now = new Date(); const nm = now.getHours() * 60 + now.getMinutes();
+  const now = new Date(); const nm = typeof localMinutes === 'function' ? localMinutes() : now.getHours() * 60 + now.getMinutes();
   const allDay = eventsOn(todayKey()).filter(e => e.allDay);
   const items = [...eventsOn(todayKey()).filter(e => !e.allDay).map(e => ({ t: e.start, title: e.title, sub: `${fmtTime(e.start)}${e.end ? ' – ' + fmtTime(e.end) : ''}`, color: e.color, id: e.id })),
   ...state.tasks.filter(t => t.date === todayKey() && t.time).map(t => ({ t: t.time, title: t.text, sub: fmtTime(t.time), task: t }))].sort((a, b) => t2m(a.t) - t2m(b.t));

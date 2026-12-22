@@ -1,5 +1,5 @@
 /* Bloom offline cache: the app opens without a connection; sync catches up when it is back. */
-const CACHE = 'bloom-1.14.2';
+const CACHE = 'bloom-1.15.0';
 const FILES = [
   './',
   'index.html',
@@ -30,6 +30,7 @@ const FILES = [
   'js/terrain.js',
   'js/today.js',
   'js/valley.js',
+  'js/welcome2.js',
   'fonts/DMSans.woff2',
   'fonts/Fraunces.woff2',
   'fonts/InstrumentSerif.woff2',
