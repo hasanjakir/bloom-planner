@@ -1,5 +1,5 @@
 /* Bloom offline cache: the app opens without a connection; sync catches up when it is back. */
-const CACHE = 'bloom-1.13.0';
+const CACHE = 'bloom-1.14.0';
 const FILES = [
   './',
   'index.html',
@@ -16,6 +16,7 @@ const FILES = [
   'js/flora.js',
   'js/forest.js',
   'js/gcal.js',
+  'js/gsync.js',
   'js/main.js',
   'js/more.js',
   'js/nook.js',

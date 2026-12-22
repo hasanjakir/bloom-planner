@@ -1169,3 +1169,7 @@ html[data-theme=dark] .allday-chip { background: rgba(30, 24, 30, .6); color: #f
 @keyframes nkLeg { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
 .nk-cath { transform-origin: -12px -16px; animation: nkCatH 4s ease-in-out infinite; }
 @keyframes nkCatH { 70% { transform: rotate(0); } 80% { transform: rotate(-8deg); } 90% { transform: rotate(4deg); } }
+
+/* 1.14: Google sign-in box in the calendar settings */
+.gsign { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 4px 0 12px; background: rgba(255, 255, 255, .45); }
+html[data-theme=dark] .gsign { background: rgba(255, 255, 255, .04); }
