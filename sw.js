@@ -1,5 +1,5 @@
 /* Bloom offline cache: the app opens without a connection; sync catches up when it is back. */
-const CACHE = 'bloom-1.14.1';
+const CACHE = 'bloom-1.14.2';
 const FILES = [
   './',
   'index.html',
