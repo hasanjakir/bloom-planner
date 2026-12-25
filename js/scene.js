@@ -63,13 +63,13 @@ function heroScene() {
   // the moon with its real phase and position
   if (moon.altDeg > -3) { const { x: mx, y: my } = moonXY(moon.az, moon.altDeg); orb += `<g opacity="${sun.altDeg > 0 ? .55 : grey ? .5 : 1}" data-tip="${phaseName(moon.phase)} · ${Math.round(moon.fraction * 100)}% lit">${moonSvg(mx, my, 18, moon.phase)}</g>`; }
   const ccol = night ? (grey ? '#4b4f63' : '#5a5f80') : kind === 'rain' || kind === 'storm' ? '#c3c8d2' : kind === 'overcast' || kind === 'snow' ? '#e4e7ec' : '#fff';
-  const nClouds = { clear: 2, cloudy: 5, overcast: 9, rain: 9, storm: 9, snow: 8, fog: 4 }[kind] || 2; const cr = rng(31);
-  const clouds = Array.from({ length: nClouds }, (_, i) => `<g class="drift" style="animation-duration:${(90 + cr() * 90).toFixed(0)}s;animation-delay:${(-cr() * 120).toFixed(0)}s">${cloud(cr() * 1100, -110 + cr() * 190, .6 + cr() * (grey ? .9 : .5), night ? .5 : .85).replace(/#fff/g, ccol)}</g>`).join('');
+  const nClouds = wxCloudCount(kind), cSpeed = wxCloudSpeed(); const cr = rng(31);
+  const clouds = Array.from({ length: nClouds }, (_, i) => `<g class="drift" style="animation-duration:${((90 + cr() * 90) / cSpeed).toFixed(0)}s;animation-delay:${(-cr() * 120).toFixed(0)}s">${cloud(cr() * 1100, -110 + cr() * 190, .6 + cr() * (grey ? .9 : .5), night ? .5 : .85).replace(/#fff/g, ccol)}</g>`).join('');
   const balloon = (night || grey || sun.altDeg < 3) ? '' : `<g transform="translate(860 -40)"><g class="bob"><path d="M0 46 C-30 20 -26 -4 0 -4 C26 -4 30 20 0 46z" fill="#f19a7d"/><path d="M0 46 C-12 20 -10 -4 0 -4 C10 -4 12 20 0 46z" fill="#f8d36a"/><path d="M-22 14 h44" stroke="#fff" stroke-width="2" opacity=".5"/><rect x="-6" y="52" width="12" height="9" rx="2" fill="#9a6a48"/><path d="M-9 40 L-5 52 M9 40 L5 52" stroke="#9a6a48" stroke-width="1"/></g></g>`;
   const birds = '';
   const rainFx = kind === 'rain' || kind === 'storm' ? `<g class="rainfall">${Array.from({ length: 90 }, () => `<path d="M${(r() * 1260).toFixed(0)} ${(-SKY_UP - r() * 300).toFixed(0)} l-6 16" stroke="${night ? '#9aa8c8' : '#7f93b5'}" stroke-width="1.3" opacity=".55" style="animation-duration:${(.7 + r() * .5).toFixed(2)}s;animation-delay:${(-r() * 2).toFixed(2)}s"/>`).join('')}</g>${kind === 'storm' ? `<rect class="flash" y="${-SKY_UP}" width="1200" height="${300 + SKY_UP}" fill="#fff"/>` : ''}` : '';
   const fogFx = kind === 'fog' ? '<rect y="120" width="1200" height="180" fill="#eef0f3" opacity=".45"/><rect y="170" width="1200" height="130" fill="#f4f5f7" opacity=".35"/>' : '';
-  const weatherFx = rainFx + fogFx + snowLayer(kind === 'snow');
+  const weatherFx = wxFxSvg('hero', night, -SKY_UP, H);
   const hour = now.getHours();
   // ---- the valley: mountains, far hill, lake, middle hill, front meadow (see terrain.js) ----
   if (migrateTerrain()) save();

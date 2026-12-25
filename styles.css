@@ -1180,11 +1180,12 @@ html[data-theme=dark] .gsign { background: rgba(255, 255, 255, .04); }
 @keyframes nkCatO { 0% { transform: translateX(0) scaleX(1); --walk: 1; } 20% { transform: translateX(-130px) scaleX(1); --walk: 1; } 22%, 42% { transform: translateX(-130px) scaleX(1); --walk: 0; } 44% { transform: translateX(-130px) scaleX(-1); --walk: 0; } 50% { transform: translateX(-130px) scaleX(-1); --walk: 1; } 85% { transform: translateX(0) scaleX(-1); --walk: 1; } 87% { transform: translateX(0) scaleX(1); --walk: 0; } 100% { transform: translateX(0) scaleX(1); --walk: 1; } }
 .nk-catW { animation-name: nkCatW; }
 @keyframes nkCatW { 0% { transform: translateX(0) scaleX(-1); --walk: 1; } 20% { transform: translateX(150px) scaleX(-1); --walk: 1; } 22%, 48% { transform: translateX(150px) scaleX(-1); --walk: 0; } 50% { transform: translateX(150px) scaleX(-1); --walk: 1; } 84% { transform: translateX(290px) scaleX(-1); --walk: 1; } 86% { transform: translateX(290px) scaleX(1); --walk: 1; } 99.9% { transform: translateX(0) scaleX(1); --walk: 1; } 100% { transform: translateX(0) scaleX(-1); --walk: 1; } }
-.nk-l1, .nk-l2, .nk-bat { transform-origin: 0 0; animation: nkLeg .45s ease-in-out infinite alternate; }
+@property --bat { syntax: '<number>'; inherits: true; initial-value: 0; }
+.nk-l1, .nk-l2, .nk-bat { transform-origin: 0 0; animation: nkLeg var(--gait, .45s) ease-in-out infinite alternate; }
 .nk-l2 { animation-delay: -.45s; }
 @keyframes nkLeg { from { transform: rotate(calc(var(--walk) * -24deg)); } to { transform: rotate(calc(var(--walk) * 24deg)); } }
-.nk-bat { animation-name: nkBat; animation-duration: .5s; }
-@keyframes nkBat { from { transform: rotate(calc(var(--walk) * -24deg)); } to { transform: rotate(calc(var(--walk) * 24deg + (1 - var(--walk)) * 55deg)); } }
+.nk-bat { animation-name: nkBat; animation-duration: var(--gait, .45s); }
+@keyframes nkBat { from { transform: rotate(calc(var(--walk) * -24deg)); } to { transform: rotate(calc(var(--walk) * 24deg + var(--bat) * 55deg)); } }
 .nk-catb { animation: nkCatB .45s ease-in-out infinite; }
 @keyframes nkCatB { 50% { transform: translateY(calc(-.6px - (1 - var(--walk)) * 1.6px)); } }
 .nk-cath { transform-origin: -12px -16px; animation: nkCatH 4s ease-in-out infinite; }
@@ -1197,3 +1198,74 @@ html[data-theme=dark] .gsign { background: rgba(255, 255, 255, .04); }
 @keyframes nkFly2 { 0%, 3% { opacity: 0; transform: translate(0, 0); } 6% { opacity: 1; } 12% { transform: translate(60px, -20px); } 18% { transform: translate(120px, 10px); } 24% { transform: translate(190px, -12px); } 30% { transform: translate(260px, 6px); opacity: 1; } 36%, 100% { transform: translate(340px, -40px); opacity: 0; } }
 .nk-flap { transform-origin: 0 0; animation: nkFlap .18s ease-in-out infinite alternate; }
 @keyframes nkFlap { to { transform: scaleX(.25); } }
+
+/* 1.16 music visualizer */
+.sp-artw { position: relative; flex: none; --vb: 0; }
+.sp-artw .sp-art { position: relative; z-index: 1; }
+.sp-artw::before { content: ""; position: absolute; inset: -9px; border-radius: 22px; z-index: 0; pointer-events: none;
+  background: conic-gradient(from 0deg, var(--vz1), var(--vz2), var(--vz1), var(--vz2), var(--vz1));
+  filter: blur(9px); opacity: 0; scale: 1; transition: opacity .6s; animation: vzSpin 14s linear infinite; }
+.sp-artw.on::before { opacity: calc(.28 + var(--vb) * .62); scale: calc(.96 + var(--vb) * .12); }
+.sp-artw::after { content: ""; position: absolute; inset: -4px; border-radius: 17px; z-index: 0; pointer-events: none;
+  border: 2px solid var(--vz1); opacity: 0; transition: opacity .6s; }
+.sp-artw.on::after { opacity: calc(.15 + var(--vb) * .6); }
+@keyframes vzSpin { to { rotate: 360deg; } }
+.sp-viz { display: block; width: 100%; height: 28px; margin-top: 14px; }
+.sp-viz + .sp-prog { margin-top: 5px; }
+.sp-viz + .sp-prog:hover { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .sp-artw::before { animation: none; } }
+.sp-viz { transition: opacity .8s; }
+.sp-viz.off { opacity: 0; }
+
+/* 1.16 cats: parts that move when sitting, looking up and dozing */
+.nkc .nk-torso { transform-origin: 12px -10px; transition: transform .8s cubic-bezier(.45,0,.3,1); }
+.nkc .nk-headw { transition: transform .8s cubic-bezier(.45,0,.3,1); }
+.nkc .nk-headl { transform-origin: -16px -19.5px; transition: transform .6s ease; }
+.nkc .nk-fl { transition: transform .8s cubic-bezier(.45,0,.3,1); }
+.nkc .nk-hind { transition: opacity .5s .15s; }
+.nkc .nk-haunch { opacity: 0; transition: opacity .5s; }
+.nkc .nk-shut { opacity: 0; transition: opacity .4s; }
+.nkc .nk-eye { transition: opacity .4s; }
+.nkc.sit .nk-torso { transform: rotate(30deg); }
+.nkc.sit .nk-headw { transform: translate(8.5px, -12.7px); }
+.nkc.sit .nk-fl { transform: scale(1, 1.95); }
+.nkc.sit .nk-hind { opacity: 0; transition: opacity .4s; }
+.nkc.sit .nk-haunch { opacity: 1; transition: opacity .5s .2s; }
+.nkc.look .nk-headl { transform: rotate(14deg); }
+.nkc.doze .nk-headl { transform: rotate(-6deg) translateY(1px); }
+.nkc.doze .nk-eye { opacity: 0; } .nkc.doze .nk-shut { opacity: 1; }
+
+/* 1.16 weather */
+.wx-rain path { animation: wxFall linear infinite; }
+.wx-snow > g { animation: wxFall linear infinite; }
+.wx-snow circle { animation: wxWob ease-in-out infinite alternate; }
+@keyframes wxFall { to { transform: translate(var(--dx), var(--dy)); } }
+@keyframes wxWob { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
+.wx-splash ellipse, .wx-ripple ellipse { transform-box: fill-box; transform-origin: center; animation: wxSplash 1s ease-out infinite; opacity: 0; }
+@keyframes wxSplash { 0% { transform: scale(.2); opacity: .8; } 100% { transform: scale(1.8); opacity: 0; } }
+.wx-fog { animation: wxFog 50s ease-in-out infinite alternate; }
+@keyframes wxFog { from { transform: translateX(calc(var(--fx) * -1)); } to { transform: translateX(var(--fx)); } }
+.wx-leaf { animation: wxLeaf 7s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes wxLeaf { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 6% { opacity: 1; } 30% { transform: translate(-380px, 26px) rotate(-300deg); } 55% { transform: translate(-700px, -14px) rotate(-560deg); } 94% { opacity: 1; } 100% { transform: translate(-1350px, 40px) rotate(-1000deg); opacity: 0; } }
+/* wind: trees lean and toss, grass streams, the boy's tree rattles harder */
+.wx-windy .sway { animation: swayW 2.2s ease-in-out infinite; }
+@keyframes swayW { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(-4.5deg); } }
+.wx-gale .sway { animation-duration: 1.4s; }
+.wx-windy .nk-sway { animation: nkSwayW 2.6s ease-in-out infinite; }
+@keyframes nkSwayW { 0%, 100% { transform: rotate(-.6deg) skewX(-.5deg); } 45% { transform: rotate(-2.2deg) skewX(-2deg); } 65% { transform: rotate(-1.4deg) skewX(-1.2deg); } }
+.wx-windy .nk-lf { animation-duration: .32s; }
+.wx-windy .nk-grass { animation-duration: .8s; }
+.wx-windy .nk-wind { animation-duration: 2.4s; }
+.wx-windy .nk-fall { animation-duration: 4.5s !important; }
+.nk-umb { transform-origin: 12px -38px; animation: nkUmb 4s ease-in-out infinite; }
+.nk-umb.gusty { animation-duration: 1.6s; }
+@keyframes nkUmb { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(2deg); } }
+.nk-umb.gusty { animation-name: nkUmbW; }
+@keyframes nkUmbW { 0%, 100% { transform: rotate(-2deg); } 30% { transform: rotate(5deg); } 60% { transform: rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { .wx-rain path, .wx-snow > g, .wx-snow circle, .wx-fog, .wx-leaf, .wx-splash ellipse, .wx-ripple ellipse { animation: none; } }
+.nkc.curl .nk-hind, .nkc.curl .nk-fl { opacity: 0; transition: opacity .4s; }
+.nkc.curl .nk-catb > ellipse:first-child { opacity: 0; }
+.nkc.curl .nk-torso { transform: translateY(7px) scale(1.06, 1.1); }
+.nkc.curl .nk-headw { transform: translate(6px, 10px); }
+.nkc.curl .nk-headl { transform: rotate(-8deg); }
+.nk-fly2 { transition: opacity 1s; } .wx-wetnook .nk-fly2 { opacity: 0; }
